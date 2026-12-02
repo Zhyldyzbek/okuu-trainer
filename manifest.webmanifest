@@ -1,14 +1,14 @@
 {
   "name": "Тарых мугалими",
   "short_name": "Тарых мугалими",
-  "description": "Мугалимдер үчүн тарыхты окутуу курсу: лекциялар, материалдар жана өзүн-өзү текшерүү.",
+  "description": "7-класстын тарых курстары жана мугалимдер үчүн методикалык материалдар.",
   "lang": "ky",
   "dir": "ltr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#eef1f6",
-  "theme_color": "#10243a",
+  "background_color": "#f6f7f1",
+  "theme_color": "#15382e",
   "icons": [
     {
       "src": "assets/favicon.svg",
