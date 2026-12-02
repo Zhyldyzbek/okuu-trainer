@@ -30,7 +30,7 @@
     if (state.theme === "dark" || state.theme === "light") document.documentElement.dataset.theme = state.theme;
     const theme = currentTheme();
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = theme === "dark" ? "#14201d" : "#f6f7f1";
+    if (meta) meta.content = theme === "dark" ? "#121926" : "#f0f2f7";
     const dark = theme === "dark";
     themeButton.textContent = dark ? "Күн" : "Түн";
     themeButton.setAttribute("aria-label", dark ? "Күндүзгү режимге өтүү" : "Түнкү режимге өтүү");
@@ -117,32 +117,30 @@
       description: "Эне-Сай кыргыздары, Карахандар жана Теңир-Тоодогу көчмөн коом.",
       icon: "landmark",
       track: "kg",
-      tone: "green"
+      tone: "blue"
     },
     {
       title: "Дүйнө тарыхы",
       description: "Орто кылымдагы мамлекеттер, Кайра жаралуу жана географиялык ачылыштар.",
       icon: "compass",
       track: "world",
-      tone: "ochre"
+      tone: "amber"
     }
   ];
 
   function studentCards() {
     return studentCourses.map((item) => `<a class="path-card path-card--${item.tone}" href="https://zhyldyzbek.github.io/zhyldtaryh/#lectures/${item.track}">
-      <div class="path-card-meta"><span class="icon-tile">${icon(item.icon)}</span><span>7-класс</span></div>
-      <h3>${esc(item.title)}</h3>
-      <p>${esc(item.description)}</p>
-      <span class="path-action">Курсту ачуу</span>
+      <span class="icon-tile">${icon(item.icon)}</span>
+      <div class="path-copy"><h3>${esc(item.title)}</h3><p>${esc(item.description)}</p></div>
+      <span class="path-meta">7-класс</span>
     </a>`).join("");
   }
 
   function teacherCard(summary) {
-    return `<a class="path-card path-card--lavender" href="#/moduldar">
-      <div class="path-card-meta"><span class="icon-tile">${icon("board")}</span><span>${summary.lectureCount} лекция</span></div>
-      <h3>Тарыхты окутуу</h3>
-      <p>Сабакты пландоо, тарыхый булактар менен иштөө жана баалоо ыкмалары.</p>
-      <span class="path-action">Модулдарды ачуу</span>
+    return `<a class="path-card path-card--violet" href="#/moduldar">
+      <span class="icon-tile">${icon("board")}</span>
+      <div class="path-copy"><h3>Мугалимдер үчүн курс</h3><p>Сабакты пландоо, тарыхый булактар менен иштөө жана баалоо.</p></div>
+      <span class="path-meta">${summary.lectureCount} лекция</span>
     </a>`;
   }
 
@@ -162,39 +160,37 @@
     const continueHref = next ? lectureHref(next.module.id, next.lecture.id) : "#/jiyintyk";
     const continueLabel = next ? "Лекцияны улантуу" : "Жыйынтыкты көрүү";
     return `<section class="wrap portal-hero" aria-labelledby="portal-title">
+      <figure class="portal-hero-photo">
+        <img src="https://upload.wikimedia.org/wikipedia/commons/8/85/KyrgyzPetroglyphs.jpg"
+             alt="Чолпон-Атадагы ташка чегилген жаныбарлардын сүрөттөрү" width="648" height="432" fetchpriority="high">
+        <figcaption>Чолпон-Ата · <a href="https://commons.wikimedia.org/wiki/File:KyrgyzPetroglyphs.jpg">SiGarb</a></figcaption>
+      </figure>
       <div class="portal-hero-copy">
-        <h1 id="portal-title">Тарыхты үйрөнүңүз.<br>Сабакты даярдаңыз.</h1>
-        <p>7-класстын тарых курстары жана мугалимдер үчүн сабакта колдонууга даяр материалдар.</p>
+        <h1 id="portal-title">Тарыхты окуңуз.<br>Тарыхты окутуңуз.</h1>
+        <p>7-класска арналган тарых курстары жана мугалимдерге сабак даярдоочу материалдар.</p>
         <div class="hero-actions">
-          <a class="button portal-primary" href="#/kurstar">Курстарды көрүү</a>
+          <a class="button portal-primary" href="#/kurstar">Курстар каталогу</a>
           <a class="button portal-secondary" href="#/metodika">Методикалык материалдар</a>
         </div>
       </div>
-      <figure class="portal-hero-photo">
-        <img src="https://upload.wikimedia.org/wikipedia/commons/b/b9/Caravanserai-_Tash_Rabat_-_panoramio.jpg"
-             alt="Тоолордун арасындагы Таш-Рабат кербен сарайы" width="1600" height="1200" fetchpriority="high">
-        <figcaption>Таш-Рабат · <a href="https://commons.wikimedia.org/wiki/File:Caravanserai-_Tash_Rabat_-_panoramio.jpg">Raki_Man</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></figcaption>
-      </figure>
     </section>
-    <section class="wrap section paths-section" aria-labelledby="paths-title">
-      <div class="section-head"><h2 id="paths-title">Окуу багыттары</h2></div>
-      <div class="path-grid">${studentCards()}${teacherCard(summary)}</div>
-    </section>
-    <section class="wrap section teacher-section" aria-labelledby="teacher-title">
-      <div class="section-head">
-        <h2 id="teacher-title">Мугалимдер үчүн модулдар</h2>
-        <a class="text-link" href="#/moduldar">Бардык модулдар</a>
-      </div>
-      <div class="module-grid">${moduleCards(summary)}</div>
-      <aside class="continue-band" aria-labelledby="continue-title">
-        <div>
-          <h3 id="continue-title">${esc(next ? next.lecture.title : "Бардык лекция өздөштүрүлдү")}</h3>
-          <p>${summary.mastered}/${summary.lectureCount} лекция өздөштүрүлдү</p>
-          <progress value="${summary.mastered}" max="${summary.lectureCount}" aria-label="Мугалимдер курсунун жыйынтыгы"></progress>
+    <div class="wrap section home-board">
+      <section aria-labelledby="paths-title">
+        <div class="section-head"><h2 id="paths-title">Окуу багыттары</h2></div>
+        <div class="path-grid">${studentCards()}${teacherCard(summary)}</div>
+      </section>
+      <section class="resume-panel" aria-labelledby="continue-title">
+        <h2 id="continue-title">Окуу жыйынтыгым</h2>
+        <div class="resume-score">
+          <strong>${summary.mastered}<span>/${summary.lectureCount}</span></strong>
+          <p>Лекция өздөштүрүлдү</p>
         </div>
+        <progress value="${summary.mastered}" max="${summary.lectureCount}" aria-label="Мугалимдер курсунун жыйынтыгы"></progress>
+        <p class="resume-next">${esc(next ? next.lecture.title : "Бардык лекция өздөштүрүлдү")}</p>
         <a class="button button-primary" href="${continueHref}">${continueLabel}</a>
-      </aside>
-    </section>`;
+        <a class="text-link" href="#/jiyintyk">Толук жыйынтык</a>
+      </section>
+    </div>`;
   }
 
   function viewCatalog(summary) {
@@ -202,16 +198,18 @@
       <h1>Тарых курстары</h1>
       <p class="lead">7-класстын окуучулары жана мектеп мугалимдери үчүн.</p>
     </div></section>
-    <section class="wrap section paths-section" aria-labelledby="students-title">
-      <div class="section-head"><h2 id="students-title">Окуучуларга</h2></div>
-      <p class="catalog-note">Лекциялар, практикалык иштер жана тесттер кыргызча жана орусча жеткиликтүү.</p>
-      <div class="path-grid path-grid--students">${studentCards()}</div>
-    </section>
-    <section class="wrap section teacher-section" aria-labelledby="teachers-title">
-      <div class="section-head"><h2 id="teachers-title">Мугалимдерге</h2><a class="text-link" href="#/metodika">Методика</a></div>
-      <p class="catalog-note">Тарыхты окутуу курсу · ${summary.lectureCount} лекция, жүктөлүүчү материалдар жана өзүн-өзү текшерүү.</p>
-      <div class="module-grid">${moduleCards(summary)}</div>
-    </section>`;
+    <div class="wrap section catalog-board">
+      <section aria-labelledby="students-title">
+        <div class="section-head"><h2 id="students-title">Окуучуларга</h2></div>
+        <p class="catalog-note">Лекциялар, практикалык иштер жана тесттер кыргызча жана орусча жеткиликтүү.</p>
+        <div class="path-grid">${studentCards()}</div>
+      </section>
+      <section aria-labelledby="teachers-title">
+        <div class="section-head"><h2 id="teachers-title">Мугалимдерге</h2><a class="text-link" href="#/metodika">Методика</a></div>
+        <p class="catalog-note">${summary.lectureCount} лекция, жүктөлүүчү материалдар жана өзүн-өзү текшерүү.</p>
+        <div class="module-grid">${moduleCards(summary)}</div>
+      </section>
+    </div>`;
   }
 
 
@@ -535,6 +533,16 @@
       quizObserver.observe(quiz);
     }
   }
+
+  document.querySelector(".skip")?.addEventListener("click", (event) => {
+    event.preventDefault();
+    app.focus({ preventScroll: true });
+    app.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" });
+  });
+
+  window.matchMedia("(min-width: 980px)").addEventListener("change", (event) => {
+    if (event.matches) closeMenu(false);
+  });
 
   themeButton.addEventListener("click", () => {
     state.theme = currentTheme() === "dark" ? "light" : "dark";
