@@ -30,7 +30,7 @@
     if (state.theme === "dark" || state.theme === "light") document.documentElement.dataset.theme = state.theme;
     const theme = currentTheme();
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = theme === "dark" ? "#0c121b" : "#10243a";
+    if (meta) meta.content = theme === "dark" ? "#14201d" : "#f6f7f1";
     const dark = theme === "dark";
     themeButton.textContent = dark ? "Күн" : "Түн";
     themeButton.setAttribute("aria-label", dark ? "Күндүзгү режимге өтүү" : "Түнкү режимге өтүү");
@@ -48,7 +48,7 @@
     const name = parts[0] || "bashy";
     if (name === "modul") return { name, module: (course.modules || []).find((item) => item.id === parts[1]) || null };
     if (name === "lektsiya") return { name, found: lib.findLecture(course, parts[1], parts[2]) };
-    if (["bashy", "moduldar", "jiyintyk", "metodika", "avtor", "baylanysh"].includes(name)) return { name };
+    if (["bashy", "kurstar", "moduldar", "jiyintyk", "metodika", "avtor", "baylanysh"].includes(name)) return { name };
     return { name: "missing" };
   }
 
@@ -83,33 +83,6 @@
     return `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.board}</svg>`;
   }
 
-  function ring(percent) {
-    const value = Math.max(0, Math.min(100, percent));
-    return `<div class="ring-wrap"><svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="ring-track" cx="18" cy="18" r="15.5" pathLength="100"></circle><circle class="ring-value" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="${value} 100"></circle></svg><span class="ring-label">${value}%</span></div>`;
-  }
-
-  function heroArt() {
-    return `<div class="hero-art" aria-hidden="true"><svg viewBox="0 0 480 220" xmlns="http://www.w3.org/2000/svg">
-      <rect x="16" y="22" width="258" height="176" rx="18" fill="#f7f4ef"/>
-      <rect x="34" y="40" width="92" height="14" rx="7" fill="#e4b56a"/>
-      <rect x="34" y="68" width="196" height="8" rx="4" fill="#d5dbe3"/>
-      <rect x="34" y="86" width="170" height="8" rx="4" fill="#d5dbe3"/>
-      <rect x="34" y="104" width="148" height="8" rx="4" fill="#d5dbe3"/>
-      <rect x="34" y="128" width="214" height="50" rx="12" fill="#10243a"/>
-      <circle cx="60" cy="153" r="11" fill="#e4b56a"/>
-      <path d="M55 153.5 58.2 157 66 148" stroke="#10243a" stroke-width="2" fill="none" stroke-linecap="round"/>
-      <rect x="80" y="145" width="96" height="7" rx="3.5" fill="#f4efe4"/>
-      <rect x="80" y="159" width="68" height="7" rx="3.5" fill="#8ea0b8"/>
-      <path d="M318 28 v150" stroke="#e4b56a" stroke-width="2"/>
-      <circle cx="318" cy="40" r="8" fill="#e4b56a"/>
-      <circle cx="318" cy="98" r="8" fill="#f4efe4"/>
-      <circle cx="318" cy="156" r="8" fill="#f4efe4"/>
-      <text x="338" y="46" fill="#f4efe4" font-size="18">Максат</text>
-      <text x="338" y="104" fill="#f4efe4" font-size="18">Булак</text>
-      <text x="338" y="162" fill="#f4efe4" font-size="18">Тест</text>
-    </svg></div>`;
-  }
-
   function statusChip(moduleId, lectureId) {
     const status = lib.statusFor(state, lib.lectureKey(moduleId, lectureId));
     return `<span class="status status-${status.id}">${esc(status.label)}</span>`;
@@ -138,61 +111,109 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function viewHome(summary) {
-    const next = summary.next;
-    const nextHref = next ? lectureHref(next.module.id, next.lecture.id) : "#/jiyintyk";
-    const nextLabel = next ? "Улантуу" : "Жыйынтыкты ачуу";
-    const nextTitle = next ? next.lecture.title : "Бардык лекция өздөштүрүлдү";
-    const cards = course.modules.map((module, index) => {
+  const studentCourses = [
+    {
+      title: "Кыргызстан тарыхы",
+      description: "Эне-Сай кыргыздары, Карахандар жана Теңир-Тоодогу көчмөн коом.",
+      icon: "landmark",
+      track: "kg",
+      tone: "green"
+    },
+    {
+      title: "Дүйнө тарыхы",
+      description: "Орто кылымдагы мамлекеттер, Кайра жаралуу жана географиялык ачылыштар.",
+      icon: "compass",
+      track: "world",
+      tone: "ochre"
+    }
+  ];
+
+  function studentCards() {
+    return studentCourses.map((item) => `<a class="path-card path-card--${item.tone}" href="https://zhyldyzbek.github.io/zhyldtaryh/#lectures/${item.track}">
+      <div class="path-card-meta"><span class="icon-tile">${icon(item.icon)}</span><span>7-класс</span></div>
+      <h3>${esc(item.title)}</h3>
+      <p>${esc(item.description)}</p>
+      <span class="path-action">Курсту ачуу</span>
+    </a>`).join("");
+  }
+
+  function teacherCard(summary) {
+    return `<a class="path-card path-card--lavender" href="#/moduldar">
+      <div class="path-card-meta"><span class="icon-tile">${icon("board")}</span><span>${summary.lectureCount} лекция</span></div>
+      <h3>Тарыхты окутуу</h3>
+      <p>Сабакты пландоо, тарыхый булактар менен иштөө жана баалоо ыкмалары.</p>
+      <span class="path-action">Модулдарды ачуу</span>
+    </a>`;
+  }
+
+  function moduleCards(summary) {
+    return course.modules.map((module, index) => {
       const stat = summary.modules[index];
       return `<a class="module-card" href="#/modul/${esc(module.id)}">
-        <span class="module-top"><span class="module-no">${String(index + 1).padStart(2, "0")}</span><span class="icon-tile">${icon(module.icon)}</span></span>
+        <span class="icon-tile">${icon(module.icon)}</span>
         <h3>${esc(module.title)}</h3>
-        <p class="clamp">${esc(module.summary)}</p>
         <p class="module-meta">${stat.mastered}/${stat.total} өздөштүрүлдү</p>
       </a>`;
     }).join("");
-    const steps = course.steps.map((step, index) => `<article class="step"><span class="module-no">0${index + 1}</span><b>${esc(step.title)}</b><p>${esc(step.text)}</p></article>`).join("");
-    return `<section class="hero"><div class="wrap hero-grid">
-      <div>
-        <p class="eyebrow">${esc(course.eyebrow)}</p>
-        <h1>${esc(course.headline)}</h1>
-        <p class="lead">${esc(course.lead)}</p>
-        <div class="hero-actions">
-          <a class="button button-primary" href="#/moduldar">Модулдарды кароо</a>
-          <a class="button button-ghost" href="${nextHref}">${esc(nextLabel)}</a>
-        </div>
-        <p class="hero-note">${esc(course.audience)}. Жыйынтык ушул браузерде гана сакталат.</p>
-      </div>
-      <aside class="hero-panel">
-        ${heroArt()}
-        <div class="hero-panel-body">
-          <div class="panel-row">
-            <p class="panel-stat">${summary.mastered}/${summary.lectureCount}<span>лекция өздөштүрүлдү</span></p>
-            ${ring(summary.percent)}
-          </div>
-          <p class="panel-next">${esc(nextTitle)}</p>
-          <a class="button button-light" href="${nextHref}">${esc(nextLabel)}</a>
-        </div>
-      </aside>
-    </div></section>
-    <section class="section"><div class="wrap">
-      <div class="section-head"><h2>Модулдар</h2><a class="text-link" href="#/moduldar">Баарын ачуу</a></div>
-      <div class="module-grid">${cards}</div>
-    </div></section>
-    <section class="section"><div class="wrap">
-      <div class="section-head"><h2>Кандай окуйсуз</h2></div>
-      <div class="step-grid">${steps}</div>
-    </div></section>
-    <section class="section"><div class="wrap author-band">
-      <div>
-        <p class="eyebrow">Автор</p>
-        <h2>${esc(course.author.name)}</h2>
-        <p>${esc(course.author.role)}. ${esc(course.purpose[0])}</p>
-      </div>
-      <a class="button button-light" href="#/avtor">Автор жөнүндө</a>
-    </div></section>`;
   }
+
+  function viewHome(summary) {
+    const { next } = summary;
+    const continueHref = next ? lectureHref(next.module.id, next.lecture.id) : "#/jiyintyk";
+    const continueLabel = next ? "Лекцияны улантуу" : "Жыйынтыкты көрүү";
+    return `<section class="wrap portal-hero" aria-labelledby="portal-title">
+      <div class="portal-hero-copy">
+        <h1 id="portal-title">Тарыхты үйрөнүңүз.<br>Сабакты даярдаңыз.</h1>
+        <p>7-класстын тарых курстары жана мугалимдер үчүн сабакта колдонууга даяр материалдар.</p>
+        <div class="hero-actions">
+          <a class="button portal-primary" href="#/kurstar">Курстарды көрүү</a>
+          <a class="button portal-secondary" href="#/metodika">Методикалык материалдар</a>
+        </div>
+      </div>
+      <figure class="portal-hero-photo">
+        <img src="https://upload.wikimedia.org/wikipedia/commons/b/b9/Caravanserai-_Tash_Rabat_-_panoramio.jpg"
+             alt="Тоолордун арасындагы Таш-Рабат кербен сарайы" width="1600" height="1200" fetchpriority="high">
+        <figcaption>Таш-Рабат · <a href="https://commons.wikimedia.org/wiki/File:Caravanserai-_Tash_Rabat_-_panoramio.jpg">Raki_Man</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></figcaption>
+      </figure>
+    </section>
+    <section class="wrap section paths-section" aria-labelledby="paths-title">
+      <div class="section-head"><h2 id="paths-title">Окуу багыттары</h2></div>
+      <div class="path-grid">${studentCards()}${teacherCard(summary)}</div>
+    </section>
+    <section class="wrap section teacher-section" aria-labelledby="teacher-title">
+      <div class="section-head">
+        <h2 id="teacher-title">Мугалимдер үчүн модулдар</h2>
+        <a class="text-link" href="#/moduldar">Бардык модулдар</a>
+      </div>
+      <div class="module-grid">${moduleCards(summary)}</div>
+      <aside class="continue-band" aria-labelledby="continue-title">
+        <div>
+          <h3 id="continue-title">${esc(next ? next.lecture.title : "Бардык лекция өздөштүрүлдү")}</h3>
+          <p>${summary.mastered}/${summary.lectureCount} лекция өздөштүрүлдү</p>
+          <progress value="${summary.mastered}" max="${summary.lectureCount}" aria-label="Мугалимдер курсунун жыйынтыгы"></progress>
+        </div>
+        <a class="button button-primary" href="${continueHref}">${continueLabel}</a>
+      </aside>
+    </section>`;
+  }
+
+  function viewCatalog(summary) {
+    return `<section class="page-intro"><div class="wrap">
+      <h1>Тарых курстары</h1>
+      <p class="lead">7-класстын окуучулары жана мектеп мугалимдери үчүн.</p>
+    </div></section>
+    <section class="wrap section paths-section" aria-labelledby="students-title">
+      <div class="section-head"><h2 id="students-title">Окуучуларга</h2></div>
+      <p class="catalog-note">Лекциялар, практикалык иштер жана тесттер кыргызча жана орусча жеткиликтүү.</p>
+      <div class="path-grid path-grid--students">${studentCards()}</div>
+    </section>
+    <section class="wrap section teacher-section" aria-labelledby="teachers-title">
+      <div class="section-head"><h2 id="teachers-title">Мугалимдерге</h2><a class="text-link" href="#/metodika">Методика</a></div>
+      <p class="catalog-note">Тарыхты окутуу курсу · ${summary.lectureCount} лекция, жүктөлүүчү материалдар жана өзүн-өзү текшерүү.</p>
+      <div class="module-grid">${moduleCards(summary)}</div>
+    </section>`;
+  }
+
 
   function viewModules(summary) {
     const blocks = course.modules.map((module, index) => {
@@ -464,7 +485,10 @@
       html = viewErrors(errors);
       title = "Мазмунда ката";
     } else if (current.name === "bashy") html = viewHome(summary);
-    else if (current.name === "moduldar") {
+    else if (current.name === "kurstar") {
+      html = viewCatalog(summary);
+      title = "Курстар";
+    } else if (current.name === "moduldar") {
       html = viewModules(summary);
       title = "Модулдар";
     } else if (current.name === "modul") {
