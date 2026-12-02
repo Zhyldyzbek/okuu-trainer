@@ -65,6 +65,7 @@ test("GitHub identities, participant access, and tracked quiz results", async t 
   const challenges = new Map();
   const usedCodes = new Set();
   t.mock.method(globalThis, "fetch", async (url, init) => {
+    assert.equal(init.redirect, "manual");
     if (url === "https://github.com/login/oauth/access_token") {
       const code = init.body.get("code");
       if (usedCodes.has(code)) return Response.json({ error: "bad_verification_code" });
@@ -96,7 +97,7 @@ test("GitHub identities, participant access, and tracked quiz results", async t 
   const unconfigured = await call("/auth/github", "", {}, { ...env, GITHUB_CLIENT_SECRET: "" });
   assert.equal(unconfigured.headers.get("Location"), "/?login_error=setup");
   const csrf = await authenticate("learner", "/", true);
-  assert.equal(csrf.headers.get("Location"), "/?login_error=retry");
+  assert.equal(csrf.headers.get("Location"), "/?login_error=state");
   assert.equal(usedCodes.size, 0);
   const denied = await authenticate("stranger");
   assert.equal(denied.headers.get("Location"), "/?login_error=invite");
