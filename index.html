@@ -9,7 +9,7 @@
     <title>Тарых мугалими</title>
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
     <link rel="manifest" href="manifest.webmanifest">
-    <link rel="stylesheet" href="css/styles.css?v=4">
+    <link rel="stylesheet" href="css/styles.css?v=5">
     <script>
       (function () {
         try {
@@ -35,18 +35,15 @@
           </svg>
           <span class="brand-text">
             <strong>Тарых мугалими</strong>
-            <small>Курстар жана методика</small>
           </span>
         </a>
         <nav id="nav" class="nav" aria-label="Негизги меню">
           <a href="#/" data-nav="bashy">Башкы бет</a>
-          <a href="#/kurstar" data-nav="kurstar">Курстар каталогу</a>
-          <a href="#/moduldar" data-nav="moduldar">Мугалимдерге</a>
+          <a href="#/moduldar" data-nav="moduldar">Модулдар</a>
           <a href="#/metodika" data-nav="metodika">Методика</a>
-          <a href="#/jiyintyk" data-nav="jiyintyk">Жыйынтык</a>
         </nav>
         <div class="header-tools">
-          <a class="progress-pill" href="#/jiyintyk"><span data-progress-count>0/0</span> өздөштүрүлдү</a>
+          <div id="account-slot"></div>
           <button type="button" id="theme-toggle" class="tool-button" aria-pressed="false">Түн</button>
           <button type="button" id="menu-toggle" class="tool-button menu-toggle" aria-expanded="false" aria-controls="nav">Меню</button>
         </div>
@@ -54,35 +51,24 @@
     </header>
     <main id="app" tabindex="-1"></main>
     <footer class="site-footer">
-      <div class="wrap footer-grid">
-        <div>
-          <p class="footer-mark">Тарых мугалими</p>
-          <p>Мектеп окуучуларына тарых курстары, мугалимдерге сабак даярдоо үчүн лекциялар жана материалдар.</p>
-        </div>
-        <div>
-          <p class="footer-label">Бөлүмдөр</p>
-          <a href="#/kurstar">Тарых курстары</a>
-          <a href="#/moduldar">Мугалимдердин модулдары</a>
+      <div class="wrap footer-slim">
+        <p>Тарых мугалими · Бектурганов Жылдызбек Муканбетович</p>
+        <nav aria-label="Төмөнкү меню">
+          <a href="#/moduldar">Модулдар</a>
           <a href="#/metodika">Методика</a>
-          <a href="#/jiyintyk">Окуу жыйынтыктары</a>
+          <a href="#/kurstar">Курстар</a>
+          <a href="#/avtor">Автор</a>
           <a href="#/baylanysh">Байланыш</a>
-        </div>
-        <div>
-          <p class="footer-label">Автор</p>
-          <p>Бектурганов Жылдызбек Муканбетович</p>
-          <a href="#/avtor">Автор жөнүндө</a>
-          <a href="https://zhyldyzbek.github.io/zhyldtaryh/#home" target="_blank" rel="noopener noreferrer">Окуучулар үчүн курс</a>
-        </div>
-      </div>
-      <div class="wrap footer-bottom">
-        <p>2026 · Тарых мугалими</p>
+        </nav>
       </div>
     </footer>
     <noscript>
       <p class="noscript">Сайтты колдонуу үчүн браузерде JavaScriptти иштетиңиз.</p>
     </noscript>
     <script src="js/lib.js"></script>
+    <script src="js/auth-config.js?v=1"></script>
+    <script src="js/auth.js?v=1"></script>
     <script src="data/course.js?v=1"></script>
-    <script src="js/app.js?v=3"></script>
+    <script src="js/app.js?v=4"></script>
   </body>
 </html>
