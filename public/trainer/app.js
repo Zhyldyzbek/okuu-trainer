@@ -47,8 +47,14 @@ function renderLogin(focus) {
   const reason = new URLSearchParams(window.location.search).get("login_error");
   const notices = {
     invite: "Бул GitHub аккаунтуна кирүү уруксаты берилген жок. Мугалимден уруксат сураңыз.",
-    retry: "GitHub аркылуу кирүү аяктаган жок. Кайра аракет кылыңыз.",
+    state: "Кирүү өтүнүчүнүн мөөнөтү бүттү же браузер кирүү маалыматын сактаган жок. Кайра аракет кылыңыз.",
     setup: "GitHub аркылуу кирүү азырынча туташтырыла элек.",
+    credentials: "GitHub сайттын кирүү ачкычын кабыл алган жок. Сайттын ээси жөндөөнү текшериши керек.",
+    callback: "GitHub'дан сайтка кайтуу дареги туура эмес. Сайттын ээси жөндөөнү текшериши керек.",
+    email: "Адегенде GitHub аккаунтуңуздагы электрондук почтаңызды ырастап коюңуз.",
+    github: "GitHub аккаунтун текшерүү аяктаган жок. Кайра аракет кылыңыз.",
+    service: "Кирүү кызматы убактылуу иштебей жатат. Кайра аракет кылыңыз.",
+    storage: "Сайт кирүү маалыматын сактай алган жок. Кайра аракет кылыңыз.",
   };
   const notice = Object.hasOwn(notices, reason) ? notices[reason] : "";
   main.innerHTML = `<section class="account-shell">
