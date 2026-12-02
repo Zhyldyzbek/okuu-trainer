@@ -234,22 +234,34 @@
     }).join("");
   }
 
-  function glyph(name) {
+  function glyph(cls, name) {
     const figures = {
-      ibex: '<path d="M8 46c14-6 34-8 58-3 6 1 10 6 11 10-16 2-36 3-58 0-8-1-12-3-11-7z"/><path d="M62 44c6-12 10-22 13-30"/><path d="M74 16c14-16 24-20 32-18-8 8-18 22-26 34"/><path d="M18 54v16M30 55v18M48 54v16M60 53v14"/>',
-      deer: '<path d="M10 50c16-5 36-7 60-2 5 1 9 5 10 9-18 2-40 3-62-1-6-1-9-4-8-6z"/><path d="M66 48c4-10 8-18 12-24"/><path d="M76 26c6-8 8-14 6-18M82 24c8-6 12-12 10-16M88 28c8-4 14-8 16-12"/><path d="M20 58v14M34 59v16M50 58v14M64 57v12"/>',
-      bull: '<path d="M14 52c10-10 28-14 52-8 10 2 16 8 18 14-22 3-46 4-64-1-4-1-6-3-6-5z"/><path d="M78 48c8-6 16-8 24-6-6 6-14 10-22 12"/><path d="M84 42c10-2 16 2 18 8"/><path d="M24 62v12M40 64v14M58 63v12M74 60v10"/>',
-      hunter: '<circle cx="34" cy="16" r="6"/><path d="M34 22v24M34 30l16 10M34 32l-12 14M34 46l-10 16M34 46l12 16"/><path d="M50 28c14 2 22 10 24 20"/><path d="M52 34h22"/>',
-      rider: '<path d="M8 58c16-8 36-10 62-2 4 1 8 5 8 8H12c0-2-2-4-4-6z"/><path d="M70 56c6-8 12-12 20-12"/><path d="M62 40c2-10 8-16 8-16"/><circle cx="66" cy="22" r="5"/><path d="M18 66v10M34 67v12M52 66v10M68 64v8"/>',
-      sun: '<circle cx="28" cy="18" r="8"/><path d="M28 4v6M28 26v6M14 18h6M36 18h6M18 8l4 4M34 8l-4 4M18 28l4-4M34 28l-4-4"/><path d="M28 28v18M28 36l-12 8M28 36l12 8M28 46l-8 14M28 46l8 14"/>',
-      wheel: '<circle cx="40" cy="40" r="22" fill="none"/><circle cx="40" cy="40" r="4"/><path d="M40 18v44M18 40h44M24 24l32 32M56 24L24 56"/>',
-      wolf: '<path d="M8 48c12-4 24-6 40-2 8 2 14 8 16 12-14 2-32 2-48-2-6-1-8-4-8-8z"/><path d="M58 46c8-10 14-14 22-12-4 8-10 14-18 16"/><path d="M16 50c-8 2-12 8-10 12M22 58v12M38 60v14M54 58v12"/>',
+      ibex: '<path d="M118 78c-22-6-48-4-70 8"/><path d="M52 84l-4 28M70 82l-2 30M96 80l4 28M114 78l8 24"/><path d="M112 76c10-14 16-26 14-36"/><path d="M124 42c8-2 16 2 14 8"/><path d="M122 46C132 18 96 8 86 28c-6 12 8 22 22 12 8-6 4-18-6-16"/>',
+      sun: '<circle cx="70" cy="70" r="16"/><path d="M70 28v18M70 96v18M28 70h18M94 70h18M40 40l12 12M88 88l12 12M100 40L88 52M52 88L40 100"/>',
+      archer: '<circle cx="58" cy="28" r="7"/><path d="M58 36v34M58 70l-16 28M58 70l18 26M58 48l22 6"/><path d="M78 42c16 8 20 28 8 42"/><path d="M46 46l34 8"/>',
+      deer: '<path d="M36 86c22-10 52-8 78 4"/><path d="M48 88l-2 26M66 86l2 28M90 86l4 26M110 88l8 22"/><path d="M108 84c8-16 10-28 6-36"/><path d="M112 50c6-4 14 0 12 8"/><path d="M110 52c-2-22 10-34 8-46M104 28l10-16M118 24l14-12M114 48c8-20 22-28 28-40M124 22l12-8"/>',
+      mountains: '<path d="M8 108L36 42l18 34L78 18l28 58 26-34 22 66"/>',
+      spiral: '<path d="M96 78c0-28-40-32-44-4-4 26 36 34 48 8 10-22-8-40-28-36"/>',
+      mandog: '<circle cx="48" cy="24" r="7"/><path d="M48 32v36M48 42l-16 18M48 44l18 14M48 68l-12 28M48 68l14 26"/><path d="M78 78c16-4 28-2 34 6M84 82l-2 20M96 84l2 20M110 82l6 16M112 78c8-8 16-6 18-2"/>',
+      diamond: '<path d="M70 12l48 48-48 48-48-48z"/><path d="M70 32l28 28-28 28-28-28z"/><path d="M70 8v8M70 104v8M18 60h8M114 60h8"/>',
     };
-    return `<svg class="glyph g-${name}" viewBox="0 0 120 90" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">${figures[name]}</svg>`;
+    return `<svg class="glyph ${cls}" viewBox="0 0 160 140" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">${figures[name]}</svg>`;
   }
 
   function gateArt() {
-    return `<div class="gate-art" aria-hidden="true">${["ibex", "deer", "bull", "hunter", "rider", "sun", "wheel", "wolf"].map(glyph).join("")}</div>`;
+    const placed = [
+      ["g-ibex-top", "ibex"],
+      ["g-sun", "sun"],
+      ["g-archer", "archer"],
+      ["g-deer-top", "deer"],
+      ["g-mountains", "mountains"],
+      ["g-spiral", "spiral"],
+      ["g-ibex-bottom", "ibex"],
+      ["g-man-dog", "mandog"],
+      ["g-diamond", "diamond"],
+      ["g-deer-bottom", "deer"],
+    ];
+    return `<div class="gate-art" aria-hidden="true">${placed.map(([cls, name]) => glyph(cls, name)).join("")}</div>`;
   }
 
   function viewGate(tab) {
@@ -307,6 +319,7 @@
     return `<section class="gate">${gateArt()}<div class="wrap gate-grid">
       <div class="gate-copy">
         <p class="eyebrow">Мугалимдер үчүн</p>
+        <p class="bitik" aria-hidden="true">𐰉𐰃𐱅𐰃𐰚𐰇𐰲</p>
         <h1 id="portal-title">Тарыхты окутуунун теориясы жана методикасына кош келдиңиз</h1>
         <p>Бардык окуу материалдары катталгандан кийин ачылат.</p>
       </div>

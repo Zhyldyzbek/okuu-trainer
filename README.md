@@ -86,4 +86,4 @@ Firebase же Supabase колдонуу үчүн:
 
 ## Ариптер
 
-Literata жана Noto Sans ариптери SIL Open Font License, 1.1 менен берилген. Тексттери `assets/fonts/OFL.txt` жана `assets/fonts/OFL-NotoSans.txt` файлдарында.
+Башкы аталыш Yeseva One ариби менен жазылат: ал кыргыз тамгаларын (ө, ү, ң) камтыйт жана эски жазууга жакын көрүнөт. Калган текст Noto Sans. Декоративдүү битик сабы Noto Sans Old Turkic. Лицензиялар `assets/fonts/` папкасында.
