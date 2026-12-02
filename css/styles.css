@@ -128,7 +128,6 @@ body {
   font-size: 1.0625rem;
   line-height: 1.65;
 }
-body.nav-open { overflow: hidden; }
 img, svg { max-width: 100%; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -237,17 +236,6 @@ p { margin: 0; }
 .button-ghost:hover { border-color: var(--ink); }
 .hero-actions, .pager, .choice-row, .inline-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 
-.nav-open .nav {
-  display: flex;
-  position: fixed;
-  z-index: 35;
-  inset: var(--header) 0 0 0;
-  flex-direction: column;
-  gap: 0.15rem;
-  padding: 1rem 1.25rem 2rem;
-  background: var(--bg);
-  overflow: auto;
-}
 .nav a {
   text-decoration: none;
   font-family: var(--serif);
@@ -304,7 +292,7 @@ p { margin: 0; }
   color: #f6f7f1;
 }
 .portal-hero-copy { align-self: center; padding: clamp(1.4rem, 4.5vw, 3.4rem); }
-.portal-hero h1 { font-size: clamp(2rem, 3.9vw, 3.45rem); line-height: 1.14; text-wrap: initial; }
+.portal-hero h1 { font-size: clamp(1.95rem, 3.45vw, 3.15rem); line-height: 1.14; text-wrap: initial; }
 .portal-hero-copy p { margin-top: .95rem; max-width: 37ch; color: #dce9db; }
 .portal-hero .button { border-radius: 9px; }
 .portal-primary { background: #f0c28a; color: #302016; }
@@ -644,6 +632,21 @@ p { margin: 0; }
   .tool-button { padding: 0 0.7rem; }
 }
 @media (max-width: 979px) {
+  body.nav-open { overflow: hidden; }
+  .nav-open .nav {
+    position: absolute;
+    inset: 100% 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    max-height: calc(100dvh - var(--header));
+    padding: 0.75rem 1.25rem 1rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+    box-shadow: var(--shadow);
+  }
   .lecture-side { display: none; }
   .sheet { padding-bottom: 5.5rem; }
 }
