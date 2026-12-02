@@ -51,7 +51,7 @@ export default {
         console.error("Trainer authentication failed", error instanceof Error ? error.name : "Error");
         return new Response(null, {
           status: 303,
-          headers: { Location: "/?login_error=retry", "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" },
+          headers: { Location: "/?login_error=service", "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" },
         });
       }
     }

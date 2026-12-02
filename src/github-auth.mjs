@@ -112,7 +112,7 @@ export async function githubAuth(request, env, url) {
   const code = url.searchParams.get("code");
   if (!randomKey.test(state || "") || !randomKey.test(verifier || "") || url.searchParams.get("state") !== state ||
       !code || code.length > 256) {
-    return errorRedirect("retry");
+    return errorRedirect("state");
   }
   const tokenResponse = await fetch("https://github.com/login/oauth/access_token", {
     method: "POST",
@@ -124,21 +124,25 @@ export async function githubAuth(request, env, url) {
       code_verifier: verifier,
       redirect_uri: redirectUri,
     }),
-    redirect: "error",
+    redirect: "manual",
     signal: AbortSignal.timeout(10000),
   });
-  if (!tokenResponse.ok) return errorRedirect("retry");
-  const token = (await tokenResponse.json()).access_token;
-  if (typeof token !== "string" || !token) return errorRedirect("retry");
+  const tokenResult = await tokenResponse.json().catch(() => ({}));
+  if (tokenResult.error === "incorrect_client_credentials") return errorRedirect("credentials");
+  if (tokenResult.error === "redirect_uri_mismatch") return errorRedirect("callback");
+  if (tokenResult.error === "unverified_user_email") return errorRedirect("email");
+  if (tokenResult.error === "bad_verification_code") return errorRedirect("state");
+  const token = tokenResult.access_token;
+  if (!tokenResponse.ok || typeof token !== "string" || !token) return errorRedirect("github");
   const profileResponse = await fetch("https://api.github.com/user", {
     headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + token, "User-Agent": "okuu-trainer" },
-    redirect: "error",
+    redirect: "manual",
     signal: AbortSignal.timeout(10000),
   });
-  if (!profileResponse.ok) return errorRedirect("retry");
+  if (!profileResponse.ok) return errorRedirect("github");
   const profile = await profileResponse.json();
   if (!Number.isSafeInteger(profile.id) || profile.id <= 0 || typeof profile.login !== "string" || !githubLogin.test(profile.login)) {
-    return errorRedirect("retry");
+    return errorRedirect("github");
   }
   const id = String(profile.id);
   if (!allowed(env, id)) return errorRedirect("invite");
@@ -155,6 +159,11 @@ export async function githubAuth(request, env, url) {
   `).bind(hex(await sha256(secret)), id, profile.login, String(profile.name || profile.login).slice(0, 90), now + sessionSeconds * 1000));
   statements.push(env.DB.prepare("UPDATE trainer_profiles SET account = ? WHERE user_id = ?")
     .bind("@" + profile.login, "github:" + id));
-  await env.DB.batch(statements);
+  try {
+    await env.DB.batch(statements);
+  } catch (error) {
+    console.error("Trainer could not store the session", error instanceof Error ? error.name : "Error");
+    return errorRedirect("storage");
+  }
   return redirect(next, [cookie(loginCookie, "", 0), cookie(sessionCookie, secret, sessionSeconds)]);
 }
