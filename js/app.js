@@ -98,7 +98,9 @@
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = theme === "dark" ? "#121926" : "#f0f2f7";
     const dark = theme === "dark";
-    themeButton.textContent = dark ? "Күн" : "Түн";
+    themeButton.innerHTML = dark
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14.5 3.2a8.2 8.2 0 1 0 6.3 12.8 7 7 0 0 1-6.3-12.8z"/></svg>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M12 3.2v2.2M12 18.6v2.2M3.2 12h2.2M18.6 12h2.2M5.8 5.8l1.6 1.6M16.6 16.6l1.6 1.6M18.2 5.8l-1.6 1.6M7.4 16.6l-1.6 1.6"/></svg>';
     themeButton.setAttribute("aria-label", dark ? "Күндүзгү режимге өтүү" : "Түнкү режимге өтүү");
     themeButton.setAttribute("aria-pressed", dark ? "true" : "false");
   }
@@ -232,22 +234,101 @@
     }).join("");
   }
 
-  function viewHome(summary) {
-    const cards = course.modules.map((module, index) => {
-      const stat = summary.modules[index];
-      return `<a class="home-module" href="#/modul/${esc(module.id)}">
-        <span class="module-no">${String(index + 1).padStart(2, "0")}</span>
-        <h2>${esc(module.title)}</h2>
-        <p>${stat.total} лекция</p>
-      </a>`;
-    }).join("");
-    return `<section class="wrap calm-hero" aria-labelledby="portal-title">
-      <p class="eyebrow">Мугалимдер үчүн</p>
-      <h1 id="portal-title">Тарых сабагын так куруңуз</h1>
-      <p>Максат, булак жана кыска тест — сабакка даярдоо үчүн.</p>
-      <a class="button button-primary" href="#/moduldar">Модулдарды ачуу</a>
-    </section>
-    <section class="wrap home-modules" aria-label="Модулдар">${cards}</section>`;
+  function glyph(cls, name) {
+    const figures = {
+      ibex: '<path d="M118 78c-22-6-48-4-70 8"/><path d="M52 84l-4 28M70 82l-2 30M96 80l4 28M114 78l8 24"/><path d="M112 76c10-14 16-26 14-36"/><path d="M124 42c8-2 16 2 14 8"/><path d="M122 46C132 18 96 8 86 28c-6 12 8 22 22 12 8-6 4-18-6-16"/>',
+      sun: '<circle cx="70" cy="70" r="16"/><path d="M70 28v18M70 96v18M28 70h18M94 70h18M40 40l12 12M88 88l12 12M100 40L88 52M52 88L40 100"/>',
+      archer: '<circle cx="58" cy="28" r="7"/><path d="M58 36v34M58 70l-16 28M58 70l18 26M58 48l22 6"/><path d="M78 42c16 8 20 28 8 42"/><path d="M46 46l34 8"/>',
+      deer: '<path d="M36 86c22-10 52-8 78 4"/><path d="M48 88l-2 26M66 86l2 28M90 86l4 26M110 88l8 22"/><path d="M108 84c8-16 10-28 6-36"/><path d="M112 50c6-4 14 0 12 8"/><path d="M110 52c-2-22 10-34 8-46M104 28l10-16M118 24l14-12M114 48c8-20 22-28 28-40M124 22l12-8"/>',
+      mountains: '<path d="M8 108L36 42l18 34L78 18l28 58 26-34 22 66"/>',
+      spiral: '<path d="M96 78c0-28-40-32-44-4-4 26 36 34 48 8 10-22-8-40-28-36"/>',
+      mandog: '<circle cx="48" cy="24" r="7"/><path d="M48 32v36M48 42l-16 18M48 44l18 14M48 68l-12 28M48 68l14 26"/><path d="M78 78c16-4 28-2 34 6M84 82l-2 20M96 84l2 20M110 82l6 16M112 78c8-8 16-6 18-2"/>',
+      diamond: '<path d="M70 12l48 48-48 48-48-48z"/><path d="M70 32l28 28-28 28-28-28z"/><path d="M70 8v8M70 104v8M18 60h8M114 60h8"/>',
+    };
+    return `<svg class="glyph ${cls}" viewBox="0 0 160 140" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">${figures[name]}</svg>`;
+  }
+
+  function gateArt() {
+    const placed = [
+      ["g-ibex-top", "ibex"],
+      ["g-sun", "sun"],
+      ["g-archer", "archer"],
+      ["g-deer-top", "deer"],
+      ["g-mountains", "mountains"],
+      ["g-spiral", "spiral"],
+      ["g-ibex-bottom", "ibex"],
+      ["g-man-dog", "mandog"],
+      ["g-diamond", "diamond"],
+      ["g-deer-bottom", "deer"],
+    ];
+    return `<div class="gate-art" aria-hidden="true">${placed.map(([cls, name]) => glyph(cls, name)).join("")}</div>`;
+  }
+
+  function viewGate(tab) {
+    const user = auth.currentUser();
+    const loginOn = tab !== "register";
+    const options = auth.SUBJECTS.map((item) => `<option value="${esc(item)}">${esc(item)}</option>`).join("");
+    const card = user
+      ? `<div class="gate-card"><h2>Кабинет ачык</h2><p>${esc(user.name)} ${esc(user.surname)}, материалдар сизге ачык.</p><a class="button button-primary gate-submit" href="#/moduldar">Модулдарга өтүү</a><button type="button" class="button button-ghost" data-logout>Чыгуу</button></div>`
+      : `<div class="gate-card">
+          <div class="gate-tabs" role="tablist" aria-label="Кирүү же катталуу">
+            <a role="tab" aria-selected="${loginOn ? "true" : "false"}" href="#/kiruu">Кирүү</a>
+            <a role="tab" aria-selected="${loginOn ? "false" : "true"}" href="#/kattaluu">Катталуу</a>
+          </div>
+          ${loginOn ? `<form class="gate-form" data-auth-form="login" novalidate>
+            <h2>Жеке кабинетке кирүү</h2>
+            <p>Катталган электрондук почтаңыз жана сыр сөзүңүз менен кириңиз.</p>
+            <p class="field-error" data-error-for="form" role="alert"></p>
+            <label for="login-email">Электрондук почта</label>
+            <input id="login-email" name="email" type="email" autocomplete="email" placeholder="mugalim@mektep.kg">
+            <div class="label-row"><label for="login-password">Сыр сөз</label><button type="button" class="text-button" data-forgot>Сыр сөздү унуттуңузбу?</button></div>
+            <div class="secret">
+              <input id="login-password" name="password" type="password" autocomplete="current-password">
+              <button type="button" class="eye" data-toggle-password="login-password" data-eye aria-pressed="false" aria-label="Сыр сөздү көрсөтүү"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M2.5 12S6.2 6.5 12 6.5 21.5 12 21.5 12 17.8 17.5 12 17.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+            </div>
+            <p id="forgot-note" class="hint" hidden>Сырсөз ушул браузерде гана сакталат жана почтага жөнөтүлбөйт. Унутулса, жаңы почта менен катталыңыз.</p>
+            <button class="button button-primary gate-submit" type="submit">Кирүү жана баштоо <span aria-hidden="true">→</span></button>
+          </form>` : `<form class="gate-form" data-auth-form="register" novalidate>
+            <h2>Кабинет ачуу</h2>
+            <p>Катталгандан кийин лекциялар жана тесттер сиздин атыңыздан сакталат.</p>
+            <p class="field-error" data-error-for="form" role="alert"></p>
+            <label for="reg-name">Аты</label>
+            <input id="reg-name" name="name" autocomplete="given-name">
+            <p class="field-error" data-error-for="name" role="alert"></p>
+            <label for="reg-surname">Фамилиясы</label>
+            <input id="reg-surname" name="surname" autocomplete="family-name">
+            <p class="field-error" data-error-for="surname" role="alert"></p>
+            <label for="reg-school">Мектеп же аймак</label>
+            <input id="reg-school" name="school" autocomplete="organization">
+            <p class="field-error" data-error-for="school" role="alert"></p>
+            <label for="reg-subject">Предмет</label>
+            <select id="reg-subject" name="subject"><option value="">Тандаңыз</option>${options}</select>
+            <p class="field-error" data-error-for="subject" role="alert"></p>
+            <label for="reg-email">Электрондук почта</label>
+            <input id="reg-email" name="email" type="email" autocomplete="email" placeholder="mugalim@mektep.kg">
+            <p class="field-error" data-error-for="email" role="alert"></p>
+            <label for="reg-password">Сыр сөз</label>
+            <div class="secret"><input id="reg-password" name="password" type="password" autocomplete="new-password"><button type="button" class="eye" data-toggle-password="reg-password" data-eye aria-pressed="false" aria-label="Сыр сөздү көрсөтүү"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M2.5 12S6.2 6.5 12 6.5 21.5 12 21.5 12 17.8 17.5 12 17.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button></div>
+            <p class="field-error" data-error-for="password" role="alert"></p>
+            <label for="reg-confirm">Сыр сөздү кайталаңыз</label>
+            <input id="reg-confirm" name="confirm" type="password" autocomplete="new-password">
+            <p class="field-error" data-error-for="confirm" role="alert"></p>
+            <button class="button button-primary gate-submit" type="submit">Катталуу жана баштоо <span aria-hidden="true">→</span></button>
+          </form>`}
+        </div>`;
+    return `<section class="gate">${gateArt()}<div class="wrap gate-grid">
+      <div class="gate-copy">
+        <p class="eyebrow">Мугалимдер үчүн</p>
+        <p class="bitik" aria-hidden="true">𐰉𐰃𐱅𐰃𐰚𐰇𐰲</p>
+        <h1 id="portal-title">Тарыхты окутуунун теориясы жана методикасына кош келдиңиз</h1>
+        <p>Бардык окуу материалдары катталгандан кийин ачылат.</p>
+      </div>
+      ${card}
+    </div></section>`;
+  }
+
+  function viewHome() {
+    return viewGate("login");
   }
 
   function viewCatalog(summary) {
@@ -530,34 +611,11 @@
   }
 
   function viewRegister() {
-    const options = auth.SUBJECTS.map((item) => `<option value="${esc(item)}">${esc(item)}</option>`).join("");
-    return `<section class="auth-wrap"><form class="auth-card" data-auth-form="register" novalidate>
-      <p class="eyebrow">Катталуу</p>
-      <h1>Мугалим кабинети</h1>
-      <p class="hint">Жыйынтыгыңыз ушул браузерде сакталат.</p>
-      <p class="field-error" data-error-for="form" role="alert"></p>
-      ${textField("reg-name", "Аты", "name", "text", "given-name")}
-      ${textField("reg-surname", "Фамилиясы", "surname", "text", "family-name")}
-      ${textField("reg-school", "Мектеп же аймак", "school", "text", "organization")}
-      <div class="field"><label for="reg-subject">Предмет</label><select id="reg-subject" name="subject"><option value="">Тандаңыз</option>${options}</select><p class="field-error" data-error-for="subject" role="alert"></p></div>
-      ${textField("reg-email", "Почта", "email", "email", "email")}
-      ${textField("reg-password", "Сырсөз", "password", "password", "new-password")}
-      ${textField("reg-confirm", "Сырсөздү кайталаңыз", "confirm", "password", "new-password")}
-      <button class="button button-primary" type="submit">Катталуу</button>
-      <p class="hint">Кабинетиңиз барбы? <a href="#/kiruu">Кирүү</a></p>
-    </form></section>`;
+    return viewGate("register");
   }
 
   function viewLogin() {
-    return `<section class="auth-wrap"><form class="auth-card" data-auth-form="login" novalidate>
-      <p class="eyebrow">Кирүү</p>
-      <h1>Кабинетке кирүү</h1>
-      <p class="field-error" data-error-for="form" role="alert"></p>
-      ${textField("login-email", "Почта", "email", "email", "email")}
-      ${textField("login-password", "Сырсөз", "password", "password", "current-password")}
-      <button class="button button-primary" type="submit">Кирүү</button>
-      <p class="hint">Жаңысызбы? <a href="#/kattaluu">Катталуу</a></p>
-    </form></section>`;
+    return viewGate("login");
   }
 
   function viewCabinet(summary) {
@@ -593,6 +651,8 @@
   function render(options = {}) {
     const y = options.keepScroll ? window.scrollY : 0;
     closeMenu(false);
+    const currentEarly = route();
+    document.body.classList.toggle("page-home", ["bashy", "kiruu", "kattaluu"].includes(currentEarly.name));
     const errors = lib.validateCourse(course);
     const summary = errors.length ? { mastered: 0, lectureCount: 0, modules: [] } : lib.summarize(course, state);
     const current = errors.length ? { name: "errors" } : route();
@@ -731,12 +791,21 @@
       });
       return;
     }
+    if (button.dataset.forgot !== undefined) {
+      const note = document.getElementById("forgot-note");
+      if (note) note.hidden = !note.hidden;
+      return;
+    }
     if (button.dataset.togglePassword) {
       const input = document.getElementById(button.dataset.togglePassword);
       const shown = input.type === "text";
       input.type = shown ? "password" : "text";
-      button.textContent = shown ? "Көрсөтүү" : "Жашыруу";
       button.setAttribute("aria-pressed", shown ? "false" : "true");
+      if (button.dataset.eye !== undefined) {
+        button.setAttribute("aria-label", shown ? "Сыр сөздү көрсөтүү" : "Сыр сөздү жашыруу");
+      } else {
+        button.textContent = shown ? "Көрсөтүү" : "Жашыруу";
+      }
       return;
     }
     if (button.dataset.jump) {
@@ -848,7 +917,7 @@
     }
     applySession();
     persist();
-    if ((location.hash || "#/") !== "#/kabinet") location.hash = "#/kabinet";
+    if ((location.hash || "#/") !== "#/moduldar") location.hash = "#/moduldar";
     render();
   });
 
