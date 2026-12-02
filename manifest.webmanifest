@@ -1,0 +1,20 @@
+{
+  "name": "Тарых мугалими",
+  "short_name": "Тарых мугалими",
+  "description": "Мугалимдер үчүн тарыхты окутуу курсу: лекциялар, материалдар жана өзүн-өзү текшерүү.",
+  "lang": "ky",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eef1f6",
+  "theme_color": "#10243a",
+  "icons": [
+    {
+      "src": "assets/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

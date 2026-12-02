@@ -1,6 +1,6 @@
 node_modules/
-.wrangler/
-dist/
+.DS_Store
 .env*
 .dev.vars*
-!.dev.vars.example
+.wrangler/
+dist/

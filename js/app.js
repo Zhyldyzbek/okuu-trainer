@@ -1,0 +1,660 @@
+"use strict";
+
+(function () {
+  const lib = window.TrainerLib;
+  const course = window.COURSE;
+  const app = document.querySelector("#app");
+  const nav = document.querySelector("#nav");
+  const menuButton = document.querySelector("#menu-toggle");
+  const themeButton = document.querySelector("#theme-toggle");
+  const letters = ["А", "Б", "В", "Г", "Д", "Е"];
+  const quizRuns = new Map();
+  let state = lib.loadState();
+  let quizObserver = null;
+
+  if (!lib || !course) {
+    app.innerHTML = '<p class="banner" role="alert">Курстун файлы жүктөлгөн жок. js/lib.js жана data/course.js файлдарын текшериңиз.</p>';
+    return;
+  }
+
+  const esc = lib.escapeHtml;
+
+  function currentTheme() {
+    if (document.documentElement.dataset.theme === "dark" || document.documentElement.dataset.theme === "light") {
+      return document.documentElement.dataset.theme;
+    }
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+
+  function applyTheme() {
+    if (state.theme === "dark" || state.theme === "light") document.documentElement.dataset.theme = state.theme;
+    const theme = currentTheme();
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = theme === "dark" ? "#0c121b" : "#10243a";
+    const dark = theme === "dark";
+    themeButton.textContent = dark ? "Күн" : "Түн";
+    themeButton.setAttribute("aria-label", dark ? "Күндүзгү режимге өтүү" : "Түнкү режимге өтүү");
+    themeButton.setAttribute("aria-pressed", dark ? "true" : "false");
+  }
+
+  function reducedMotion() {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  function route() {
+    let raw = decodeURIComponent((location.hash || "#/").replace(/^#/, ""));
+    if (!raw.startsWith("/")) raw = `/${raw}`;
+    const parts = raw.split("/").filter(Boolean);
+    const name = parts[0] || "bashy";
+    if (name === "modul") return { name, module: (course.modules || []).find((item) => item.id === parts[1]) || null };
+    if (name === "lektsiya") return { name, found: lib.findLecture(course, parts[1], parts[2]) };
+    if (["bashy", "moduldar", "jiyintyk", "metodika", "avtor", "baylanysh"].includes(name)) return { name };
+    return { name: "missing" };
+  }
+
+  function navKey(name) {
+    if (name === "modul" || name === "lektsiya") return "moduldar";
+    return name;
+  }
+
+  function syncChrome(summary, name) {
+    const count = document.querySelector("[data-progress-count]");
+    if (count) count.textContent = `${summary.mastered}/${summary.lectureCount}`;
+    const current = navKey(name);
+    document.querySelectorAll("[data-nav]").forEach((link) => {
+      if (link.dataset.nav === current) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    });
+  }
+
+  function closeMenu(returnFocus) {
+    document.body.classList.remove("nav-open");
+    menuButton.setAttribute("aria-expanded", "false");
+    if (returnFocus) menuButton.focus();
+  }
+
+  function icon(name) {
+    const paths = {
+      board: '<rect x="5" y="6" width="22" height="16" rx="2"/><path d="M12 26h8M9 11h14M9 15h10M9 19h8"/>',
+      compass: '<circle cx="16" cy="16" r="10"/><path d="m16 8 2.4 6.4L16 24l-2.4-9.6L16 8z"/>',
+      landmark: '<path d="M6 13h20M8 13v12M16 13v12M24 13v12M4 25h24M16 6l10 7H6l10-7z"/>',
+      users: '<circle cx="11" cy="12" r="3"/><circle cx="21" cy="13" r="2.5"/><path d="M5.5 24c.6-3.1 2.8-4.6 5.5-4.6s4.9 1.5 5.5 4.6M18.2 20.4c1.5-.5 3.2-.3 4.8.7 1.1.7 1.9 1.8 2.2 3"/>',
+    };
+    return `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.board}</svg>`;
+  }
+
+  function ring(percent) {
+    const value = Math.max(0, Math.min(100, percent));
+    return `<div class="ring-wrap"><svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="ring-track" cx="18" cy="18" r="15.5" pathLength="100"></circle><circle class="ring-value" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="${value} 100"></circle></svg><span class="ring-label">${value}%</span></div>`;
+  }
+
+  function heroArt() {
+    return `<div class="hero-art" aria-hidden="true"><svg viewBox="0 0 480 220" xmlns="http://www.w3.org/2000/svg">
+      <rect x="16" y="22" width="258" height="176" rx="18" fill="#f7f4ef"/>
+      <rect x="34" y="40" width="92" height="14" rx="7" fill="#e4b56a"/>
+      <rect x="34" y="68" width="196" height="8" rx="4" fill="#d5dbe3"/>
+      <rect x="34" y="86" width="170" height="8" rx="4" fill="#d5dbe3"/>
+      <rect x="34" y="104" width="148" height="8" rx="4" fill="#d5dbe3"/>
+      <rect x="34" y="128" width="214" height="50" rx="12" fill="#10243a"/>
+      <circle cx="60" cy="153" r="11" fill="#e4b56a"/>
+      <path d="M55 153.5 58.2 157 66 148" stroke="#10243a" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <rect x="80" y="145" width="96" height="7" rx="3.5" fill="#f4efe4"/>
+      <rect x="80" y="159" width="68" height="7" rx="3.5" fill="#8ea0b8"/>
+      <path d="M318 28 v150" stroke="#e4b56a" stroke-width="2"/>
+      <circle cx="318" cy="40" r="8" fill="#e4b56a"/>
+      <circle cx="318" cy="98" r="8" fill="#f4efe4"/>
+      <circle cx="318" cy="156" r="8" fill="#f4efe4"/>
+      <text x="338" y="46" fill="#f4efe4" font-size="18">Максат</text>
+      <text x="338" y="104" fill="#f4efe4" font-size="18">Булак</text>
+      <text x="338" y="162" fill="#f4efe4" font-size="18">Тест</text>
+    </svg></div>`;
+  }
+
+  function statusChip(moduleId, lectureId) {
+    const status = lib.statusFor(state, lib.lectureKey(moduleId, lectureId));
+    return `<span class="status status-${status.id}">${esc(status.label)}</span>`;
+  }
+
+  function lectureHref(moduleId, lectureId) {
+    return `#/lektsiya/${encodeURIComponent(moduleId)}/${encodeURIComponent(lectureId)}`;
+  }
+
+  function crumbs(items) {
+    return `<nav class="crumbs" aria-label="Жол">${items.map((item, index) => {
+      if (index === items.length - 1 || !item.href) return `<span aria-current="page">${esc(item.label)}</span>`;
+      return `<a href="${esc(item.href)}">${esc(item.label)}</a>`;
+    }).join('<span aria-hidden="true">/</span>')}</nav>`;
+  }
+
+  function downloadFile(filename, text) {
+    const blob = new Blob([`\uFEFF${text}`], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = lib.safeFilename(filename);
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function viewHome(summary) {
+    const next = summary.next;
+    const nextHref = next ? lectureHref(next.module.id, next.lecture.id) : "#/jiyintyk";
+    const nextLabel = next ? "Улантуу" : "Жыйынтыкты ачуу";
+    const nextTitle = next ? next.lecture.title : "Бардык лекция өздөштүрүлдү";
+    const cards = course.modules.map((module, index) => {
+      const stat = summary.modules[index];
+      return `<a class="module-card" href="#/modul/${esc(module.id)}">
+        <span class="module-top"><span class="module-no">${String(index + 1).padStart(2, "0")}</span><span class="icon-tile">${icon(module.icon)}</span></span>
+        <h3>${esc(module.title)}</h3>
+        <p class="clamp">${esc(module.summary)}</p>
+        <p class="module-meta">${stat.mastered}/${stat.total} өздөштүрүлдү</p>
+      </a>`;
+    }).join("");
+    const steps = course.steps.map((step, index) => `<article class="step"><span class="module-no">0${index + 1}</span><b>${esc(step.title)}</b><p>${esc(step.text)}</p></article>`).join("");
+    return `<section class="hero"><div class="wrap hero-grid">
+      <div>
+        <p class="eyebrow">${esc(course.eyebrow)}</p>
+        <h1>${esc(course.headline)}</h1>
+        <p class="lead">${esc(course.lead)}</p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="#/moduldar">Модулдарды кароо</a>
+          <a class="button button-ghost" href="${nextHref}">${esc(nextLabel)}</a>
+        </div>
+        <p class="hero-note">${esc(course.audience)}. Жыйынтык ушул браузерде гана сакталат.</p>
+      </div>
+      <aside class="hero-panel">
+        ${heroArt()}
+        <div class="hero-panel-body">
+          <div class="panel-row">
+            <p class="panel-stat">${summary.mastered}/${summary.lectureCount}<span>лекция өздөштүрүлдү</span></p>
+            ${ring(summary.percent)}
+          </div>
+          <p class="panel-next">${esc(nextTitle)}</p>
+          <a class="button button-light" href="${nextHref}">${esc(nextLabel)}</a>
+        </div>
+      </aside>
+    </div></section>
+    <section class="section"><div class="wrap">
+      <div class="section-head"><h2>Модулдар</h2><a class="text-link" href="#/moduldar">Баарын ачуу</a></div>
+      <div class="module-grid">${cards}</div>
+    </div></section>
+    <section class="section"><div class="wrap">
+      <div class="section-head"><h2>Кандай окуйсуз</h2></div>
+      <div class="step-grid">${steps}</div>
+    </div></section>
+    <section class="section"><div class="wrap author-band">
+      <div>
+        <p class="eyebrow">Автор</p>
+        <h2>${esc(course.author.name)}</h2>
+        <p>${esc(course.author.role)}. ${esc(course.purpose[0])}</p>
+      </div>
+      <a class="button button-light" href="#/avtor">Автор жөнүндө</a>
+    </div></section>`;
+  }
+
+  function viewModules(summary) {
+    const blocks = course.modules.map((module, index) => {
+      const stat = summary.modules[index];
+      const lectures = module.lectures.map((lecture) => `<a class="t-card" href="${lectureHref(module.id, lecture.id)}">
+        <span class="module-top">${statusChip(module.id, lecture.id)}<span class="meta">${lecture.minutes} мүнөт</span></span>
+        <h3>${esc(lecture.title)}</h3>
+        <p class="clamp">${esc(lecture.summary)}</p>
+      </a>`).join("");
+      return `<section class="section" id="${esc(module.id)}">
+        <div class="section-head">
+          <div><p class="eyebrow">Модуль ${String(index + 1).padStart(2, "0")}</p><h2>${esc(module.title)}</h2></div>
+          <p>${stat.mastered}/${stat.total}</p>
+        </div>
+        <p class="lead">${esc(module.outcome)}</p>
+        <div class="timeline">${lectures}</div>
+      </section>`;
+    }).join("");
+    return `<section class="page-intro"><div class="wrap">
+      <p class="eyebrow">Курс</p>
+      <h1>Модулдар</h1>
+      <p class="lead">Ар бир лекцияда максат, сабакта колдонуу, материал жана кыска тест бар.</p>
+    </div></section><div class="wrap">${blocks}</div>`;
+  }
+
+  function viewModule(item, summary) {
+    if (!item.module) return viewMissing();
+    const module = item.module;
+    const stat = summary.modules.find((entry) => entry.id === module.id);
+    const lectures = module.lectures.map((lecture, index) => `<a class="t-card" href="${lectureHref(module.id, lecture.id)}">
+      <span class="module-top"><span class="module-no">${String(index + 1).padStart(2, "0")}</span>${statusChip(module.id, lecture.id)}</span>
+      <h3>${esc(lecture.title)}</h3>
+      <p>${esc(lecture.summary)}</p>
+      <p class="meta">${lecture.minutes} мүнөт · ${lecture.quiz.length} суроо</p>
+    </a>`).join("");
+    return `<section class="page-intro"><div class="wrap">
+      ${crumbs([{ label: "Модулдар", href: "#/moduldar" }, { label: module.title }])}
+      <p class="eyebrow">${stat.mastered}/${stat.total} өздөштүрүлдү</p>
+      <h1>${esc(module.title)}</h1>
+      <p class="lead">${esc(module.outcome)}</p>
+    </div></section><div class="wrap section"><div class="timeline">${lectures}</div></div>`;
+  }
+
+  function materialsBlock(module, lecture) {
+    const extras = (lecture.materials || []).map((item, index) => {
+      if (item.type === "link") {
+        const href = lib.safeUrl(item.href);
+        if (!href) return "";
+        return `<a class="link-card" href="${esc(href)}" target="_blank" rel="noopener noreferrer"><span><strong>${esc(item.title)}</strong><p>${esc(item.note || "Жаңы бетте ачылат")}</p></span><span aria-hidden="true">↗</span></a>`;
+      }
+      return `<div class="material"><span><strong>${esc(item.title)}</strong><p>Тексттик баракча</p></span><button type="button" class="button button-ghost" data-download="material" data-material="${index}">Жүктөө</button></div>`;
+    }).join("");
+    return `<section id="materials"><h2>Материалдар</h2><div class="material-list">
+      <div class="material"><span><strong>Сабак баракчасы</strong><p>Максат, негизги ой жана сабакта колдонуу</p></span><button type="button" class="button button-ghost" data-download="handout">Жүктөө</button></div>
+      <div class="material"><span><strong>Тесттин ачкычы</strong><p>Мугалим үчүн. Жоопторду алдын ала бербеңиз.</p></span><button type="button" class="button button-ghost" data-download="key">Жүктөө</button></div>
+      ${extras}
+    </div></section>`;
+  }
+
+  function quizBlock(lecture, key) {
+    const run = quizRuns.get(key) || { index: 0, phase: "ask", answers: [] };
+    const saved = state.quizzes[key];
+    const total = lecture.quiz.length;
+    const mark = lib.passingMark(total);
+    const savedLine = saved ? `<p class="saved-score">Мыкты жыйынтык: ${saved.best}/${saved.total}${lib.isPassing(saved.best, saved.total) ? " · өздөштүрүлдү" : ""}</p>` : "";
+    if (run.phase === "done") {
+      const passed = lib.isPassing(run.score, total);
+      return `<section class="quiz" id="quiz" data-quiz="${esc(key)}"><h2>Өзүн-өзү текшерүү</h2>${savedLine}
+        <div class="quiz-score" tabindex="-1"><p class="quiz-score-num">${run.score}/${total}</p><p>${passed ? "Бул лекция өздөштүрүлдү." : `Кеминде ${mark} туура жооп керек. Дагы бир жолу аракет кылыңыз.`}</p></div>
+        <button type="button" class="button button-primary" data-retry="${esc(key)}">Кайра аракет кылуу</button>
+      </section>`;
+    }
+    const question = lecture.quiz[run.index];
+    const locked = run.phase === "feedback";
+    const chosen = run.answers[run.index];
+    const choices = question.choices.map((choice, index) => {
+      const classes = ["choice"];
+      if (locked && index === question.answer) classes.push("is-key");
+      if (locked && chosen === index && index !== question.answer) classes.push("is-miss");
+      return `<label class="${classes.join(" ")}"><input type="radio" name="quiz-${run.index}" value="${index}" ${locked ? "disabled" : ""} ${locked && chosen === index ? "checked" : ""}><span><b>${letters[index] || index + 1}</b> ${esc(choice)}</span></label>`;
+    }).join("");
+    const doneCount = run.index + (locked ? 1 : 0);
+    const feedback = locked
+      ? `<p class="q-feedback" tabindex="-1">${esc(question.feedback)}</p><button type="button" class="button button-primary" data-quiz-next="${esc(key)}">${run.index + 1 === total ? "Жыйынтыкты көрүү" : "Кийинки суроо"}</button>`
+      : `<p class="hint">Жоопту тандасаңыз, түшүндүрмө дароо чыгат. Өздөштүрүү үчүн кеминде ${mark} туура жооп керек.</p>`;
+    return `<section class="quiz" id="quiz" data-quiz="${esc(key)}">
+      <div class="section-head"><h2>Өзүн-өзү текшерүү</h2><p>${run.index + 1} / ${total}</p></div>
+      ${savedLine}
+      <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${doneCount}" aria-label="Тесттин кадамы"><span style="width:${Math.round((doneCount / total) * 100)}%"></span></div>
+      <fieldset><legend class="quiz-legend" tabindex="-1">${esc(question.prompt)}</legend><div class="choices">${choices}</div></fieldset>
+      ${feedback}
+    </section>`;
+  }
+
+  function viewLecture(item) {
+    if (!item.found) return viewMissing();
+    const { module, lecture } = item.found;
+    const key = lib.lectureKey(module.id, lecture.id);
+    if (!state.opened[key]) {
+      state.opened[key] = Date.now();
+      state.unsaved = !lib.saveState(state);
+    }
+    const near = lib.neighbors(course, module.id, lecture.id);
+    const goals = lecture.goals.map((goal) => `<li><span class="tick" aria-hidden="true">✓</span><span>${esc(goal)}</span></li>`).join("");
+    const sections = lecture.sections.map((section) => `<section><h2>${esc(section.title)}</h2><div class="prose">${section.paragraphs.map((paragraph) => `<p>${esc(paragraph)}</p>`).join("")}</div></section>`).join("");
+    const pager = `<nav class="pager" aria-label="Лекциялар">
+      ${near.prev ? `<a class="button button-ghost" href="${lectureHref(near.prev.module.id, near.prev.lecture.id)}">Мурунку</a>` : ""}
+      ${near.next ? `<a class="button button-primary" href="${lectureHref(near.next.module.id, near.next.lecture.id)}">Кийинки лекция</a>` : `<a class="button button-primary" href="#/jiyintyk">Жыйынтык</a>`}
+    </nav>`;
+    return `<header class="lecture-hero"><div class="wrap">
+      ${crumbs([{ label: "Модулдар", href: "#/moduldar" }, { label: module.title, href: `#/modul/${module.id}` }, { label: lecture.title }])}
+      <p class="eyebrow">${esc(module.title)}</p>
+      <h1>${esc(lecture.title)}</h1>
+      <p class="lead">${esc(lecture.summary)}</p>
+      <div class="chips">${statusChip(module.id, lecture.id)}<span class="chip">${lecture.minutes} мүнөт</span><span class="chip">${lecture.quiz.length} суроо</span></div>
+    </div></header>
+    <div class="sheet"><div class="wrap lecture-grid" data-lecture-key="${esc(key)}">
+      <div class="prose">
+        ${state.unsaved ? '<p class="banner" role="alert">Бул браузер жыйынтыкты сактай алган жок. Сабак окулат, бирок белги кайра ачылганда көрүнбөшү мүмкүн.</p>' : ""}
+        <section id="goals"><h2>Сабактын максаттары</h2><ul class="goals">${goals}</ul></section>
+        ${sections}
+        <aside class="callout" id="classroom"><p class="eyebrow">Сабакта колдонуу</p><p>${esc(lecture.classroom)}</p></aside>
+        ${materialsBlock(module, lecture)}
+        ${quizBlock(lecture, key)}
+        ${pager}
+      </div>
+      <aside class="lecture-side"><div class="side-card">
+        <p class="eyebrow">Ушул лекцияда</p>
+        <div class="jump-list">
+          <button type="button" data-jump="goals">Максаттар</button>
+          <button type="button" data-jump="classroom">Сабакта колдонуу</button>
+          <button type="button" data-jump="materials">Материалдар</button>
+          <button type="button" data-jump="quiz">Тест</button>
+        </div>
+        <button type="button" class="button button-ghost" data-print>Басып чыгаруу</button>
+      </div></aside>
+    </div>
+    <button type="button" class="quiz-jump button button-primary" data-jump="quiz">Тестке өтүү</button>
+    </div>`;
+  }
+
+  function viewResults(summary) {
+    const rows = lib.flatLectures(course).map((item) => {
+      const key = lib.lectureKey(item.module.id, item.lecture.id);
+      const quiz = state.quizzes[key];
+      const score = quiz ? `${quiz.best}/${quiz.total}` : "—";
+      return `<a class="result-item t-card" href="${lectureHref(item.module.id, item.lecture.id)}">
+        <span class="module-top">${statusChip(item.module.id, item.lecture.id)}<span class="meta">${esc(score)}</span></span>
+        <h3>${esc(item.lecture.title)}</h3>
+        <p class="meta">${esc(item.module.title)}</p>
+      </a>`;
+    }).join("");
+    const bars = summary.modules.map((module) => {
+      const width = module.total ? Math.round((module.mastered / module.total) * 100) : 0;
+      return `<div><div class="section-head"><h3>${esc(module.title)}</h3><p>${module.mastered}/${module.total}</p></div><div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="${module.total}" aria-valuenow="${module.mastered}" aria-label="${esc(module.title)}"><span style="width:${width}%"></span></div></div>`;
+    }).join("");
+    return `<section class="page-intro"><div class="wrap">
+      <p class="eyebrow">Ушул браузер</p>
+      <h1>Окуу жыйынтыктары</h1>
+      <p class="lead"><span data-live-name>${state.name.trim() ? esc(state.name.trim()) : "Аты-жөнү жазыла элек"}</span>. Жыйынтык серверге жөнөтүлбөйт.</p>
+    </div></section>
+    <div class="wrap section split">
+      <div class="surface" style="padding:1.1rem">
+        <form class="name-form" data-name-form>
+          <label for="teacher-name">Аты-жөнүңүз</label>
+          <input id="teacher-name" name="teacher-name" maxlength="80" autocomplete="name" value="${esc(state.name)}" placeholder="Аты-жөнүңүздү жазыңыз">
+          <p class="hint">Ысым ушул түзмөктө гана сакталат.</p>
+        </form>
+        <div class="stat-row" style="margin-top:1rem">
+          <div class="stat"><b>${summary.percent}%</b><span>өздөштүрүү</span></div>
+          <div class="stat"><b>${summary.mastered}</b><span>бүткөн лекция</span></div>
+          <div class="stat"><b>${summary.opened}</b><span>ачылган</span></div>
+        </div>
+      </div>
+      <div class="surface" style="padding:1.1rem;display:grid;gap:1rem">${bars}</div>
+    </div>
+    <div class="wrap section"><div class="result-list">${rows}</div></div>
+    <div class="wrap section danger">
+      <button type="button" class="button button-ghost" data-reset-ask>Жыйынтыкты өчүрүү</button>
+      <div id="reset-panel" class="surface" style="padding:1rem" hidden>
+        <p>Өчүрүү лекцияларды жок кылбайт. Ушул браузердеги белгилер гана тазаланат.</p>
+        <div class="inline-actions" style="margin-top:0.8rem">
+          <button type="button" class="button button-primary" data-reset-yes>Ооба, өчүрүү</button>
+          <button type="button" class="button button-ghost" data-reset-no>Жок</button>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function viewMethod() {
+    const cards = course.resources.map((resource) => {
+      const points = (resource.points || []).map((point) => `<li>${esc(point)}</li>`).join("");
+      const links = (resource.links || []).map((link) => {
+        const href = lib.safeUrl(link.href);
+        return href ? `<a class="link-card" href="${esc(href)}" target="_blank" rel="noopener noreferrer"><span><strong>${esc(link.title)}</strong><p>Жаңы бетте ачылат</p></span><span aria-hidden="true">↗</span></a>` : "";
+      }).join("");
+      const download = resource.download ? `<button type="button" class="button button-primary" data-download="resource" data-resource="${esc(resource.id)}">${esc(resource.download.title || "Жүктөө")}</button>` : "";
+      return `<article class="resource" style="padding:1.1rem;display:grid;gap:0.7rem">
+        <h3>${esc(resource.title)}</h3>
+        <p>${esc(resource.summary)}</p>
+        ${points ? `<ul class="plain">${points}</ul>` : ""}
+        ${links}
+        ${download}
+      </article>`;
+    }).join("");
+    return `<section class="page-intro"><div class="wrap">
+      <p class="eyebrow">Методика</p>
+      <h1>Тарыхты окутуунун материалдары</h1>
+      <p class="lead">Сабак планы, булак барагы, суроо тепкичи жана кыска семинар. Баракчаларды жүктөп, өз сабагыңызга ылайыктап толтуруңуз.</p>
+    </div></section><div class="wrap section"><div class="resource-grid">${cards}</div></div>`;
+  }
+
+  function viewAbout() {
+    const bio = course.author.bio.map((paragraph) => `<p>${esc(paragraph)}</p>`).join("");
+    const href = lib.safeUrl(course.author.studentCourse.href);
+    return `<section class="page-intro"><div class="wrap split">
+      <div>
+        <p class="eyebrow">Автор</p>
+        <h1>${esc(course.author.name)}</h1>
+        <p class="lead">${esc(course.author.role)}</p>
+        <div class="prose" style="margin-top:1rem">${bio}</div>
+      </div>
+      <aside class="side-card">
+        <p class="eyebrow">Окуучулар үчүн</p>
+        <h2>${esc(course.author.studentCourse.label)}</h2>
+        <p>Теманын өзү ошол курста. Бул сайт мугалимге ошол теманы сабакта кантип өтүүнү көрсөтөт.</p>
+        ${href ? `<a class="button button-primary" href="${esc(href)}" target="_blank" rel="noopener noreferrer">Курсту ачуу</a>` : ""}
+        <a class="button button-ghost" href="#/baylanysh">Байланыш</a>
+      </aside>
+    </div></section>`;
+  }
+
+  function viewContact() {
+    const links = (course.contacts.links || []).map((link) => {
+      const href = lib.safeUrl(link.href);
+      if (!href) return "";
+      return `<a class="link-card" href="${esc(href)}" target="_blank" rel="noopener noreferrer"><span><strong>${esc(link.label)}</strong><p>${esc(link.note || "")}</p></span><span aria-hidden="true">↗</span></a>`;
+    }).join("");
+    const email = typeof course.contacts.email === "string" && course.contacts.email.includes("@")
+      ? `<a class="button button-primary" href="mailto:${esc(course.contacts.email)}">${esc(course.contacts.email)}</a>` : "";
+    const phone = typeof course.contacts.phone === "string" && course.contacts.phone.trim()
+      ? `<a class="button button-ghost" href="tel:${esc(course.contacts.phone.replace(/\s/g, ""))}">${esc(course.contacts.phone)}</a>` : "";
+    return `<section class="page-intro"><div class="wrap">
+      <p class="eyebrow">Байланыш</p>
+      <h1>Суроо жана семинар</h1>
+      <p class="lead">${esc(course.contacts.intro)}</p>
+      <div class="inline-actions" style="margin-top:1rem">${email}${phone}</div>
+      <div class="link-list" style="margin-top:1rem">${links}</div>
+    </div></section>`;
+  }
+
+  function viewMissing() {
+    return `<section class="page-intro"><div class="wrap"><h1>Барак табылган жок</h1><p class="lead">Бул дарек курста жок. Модулдардан улантыңыз.</p><p style="margin-top:1rem"><a class="button button-primary" href="#/moduldar">Модулдарга өтүү</a></p></div></section>`;
+  }
+
+  function viewErrors(errors) {
+    return `<section class="page-intro"><div class="wrap"><h1>Мазмунда ката</h1><p class="lead">data/course.js файлын оңдоп, баракты жаңылаңыз.</p><ul class="error-list">${errors.map((error) => `<li class="banner" role="alert">${esc(error)}</li>`).join("")}</ul></div></section>`;
+  }
+
+  function render(options = {}) {
+    const y = options.keepScroll ? window.scrollY : 0;
+    closeMenu(false);
+    const errors = lib.validateCourse(course);
+    const summary = errors.length ? { mastered: 0, lectureCount: 0, modules: [] } : lib.summarize(course, state);
+    const current = errors.length ? { name: "errors" } : route();
+    let html = "";
+    let title = course.title;
+    if (errors.length) {
+      html = viewErrors(errors);
+      title = "Мазмунда ката";
+    } else if (current.name === "bashy") html = viewHome(summary);
+    else if (current.name === "moduldar") {
+      html = viewModules(summary);
+      title = "Модулдар";
+    } else if (current.name === "modul") {
+      html = viewModule(current, summary);
+      title = current.module ? current.module.title : "Модуль";
+    } else if (current.name === "lektsiya") {
+      html = viewLecture(current);
+      title = current.found ? current.found.lecture.title : "Лекция";
+    } else if (current.name === "jiyintyk") {
+      html = viewResults(summary);
+      title = "Окуу жыйынтыктары";
+    } else if (current.name === "metodika") {
+      html = viewMethod();
+      title = "Методика";
+    } else if (current.name === "avtor") {
+      html = viewAbout();
+      title = "Автор";
+    } else if (current.name === "baylanysh") {
+      html = viewContact();
+      title = "Байланыш";
+    } else html = viewMissing();
+    app.innerHTML = html;
+    document.title = title === course.title ? course.title : `${title} · ${course.title}`;
+    syncChrome(summary, current.name);
+    if (options.keepScroll) window.scrollTo(0, y);
+    else window.scrollTo(0, 0);
+    if (options.focus) {
+      const target = document.querySelector(options.focus);
+      if (target) {
+        if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
+      }
+    } else if (!options.keepScroll) {
+      app.focus({ preventScroll: true });
+    }
+    if (quizObserver) quizObserver.disconnect();
+    const quiz = document.getElementById("quiz");
+    const jump = document.querySelector(".quiz-jump");
+    if (quiz && jump && "IntersectionObserver" in window) {
+      quizObserver = new IntersectionObserver(([entry]) => {
+        jump.classList.toggle("is-hidden", entry.isIntersecting || entry.boundingClientRect.top < 0);
+      }, { threshold: 0.2 });
+      quizObserver.observe(quiz);
+    }
+  }
+
+  themeButton.addEventListener("click", () => {
+    state.theme = currentTheme() === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = state.theme;
+    state.unsaved = !lib.saveState(state);
+    applyTheme();
+  });
+
+  menuButton.addEventListener("click", () => {
+    const open = document.body.classList.toggle("nav-open");
+    menuButton.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) nav.querySelector("a")?.focus();
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && document.body.classList.contains("nav-open")) {
+      closeMenu(true);
+      return;
+    }
+    if (event.key !== "Tab" || !document.body.classList.contains("nav-open")) return;
+    const items = [...nav.querySelectorAll("a")];
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+
+  document.addEventListener("click", (event) => {
+    if (document.body.classList.contains("nav-open") && !event.target.closest("#nav") && !event.target.closest("#menu-toggle")) {
+      closeMenu(false);
+    }
+    const button = event.target.closest("button");
+    if (!button) return;
+    if (button.dataset.jump) {
+      document.getElementById(button.dataset.jump)?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
+      return;
+    }
+    if (button.dataset.print !== undefined) {
+      window.print();
+      return;
+    }
+    const article = button.closest("[data-lecture-key]");
+    const found = article ? lib.findByKey(course, article.dataset.lectureKey) : null;
+    if (button.dataset.download === "handout" && found) {
+      downloadFile(`${found.lecture.id}.txt`, lib.handoutText(found.module, found.lecture));
+      return;
+    }
+    if (button.dataset.download === "key" && found) {
+      downloadFile(`${found.lecture.id}-achkych.txt`, lib.answerKeyText(found.module, found.lecture));
+      return;
+    }
+    if (button.dataset.download === "material" && found) {
+      const item = found.lecture.materials[Number(button.dataset.material)];
+      if (item && item.type === "text") downloadFile(item.filename, item.body);
+      return;
+    }
+    if (button.dataset.download === "resource") {
+      const resource = course.resources.find((item) => item.id === button.dataset.resource);
+      if (resource?.download) downloadFile(resource.download.filename, resource.download.body);
+      return;
+    }
+    if (button.dataset.quizNext) {
+      const key = button.dataset.quizNext;
+      const lecture = lib.findByKey(course, key);
+      const run = quizRuns.get(key);
+      if (!lecture || !run || run.phase !== "feedback") return;
+      const total = lecture.lecture.quiz.length;
+      if (run.index + 1 >= total) {
+        const score = lecture.lecture.quiz.reduce((sum, question, index) => sum + (run.answers[index] === question.answer ? 1 : 0), 0);
+        run.phase = "done";
+        run.score = score;
+        lib.recordQuiz(state, key, score, total);
+        state.unsaved = !lib.saveState(state);
+        render({ keepScroll: true, focus: ".quiz-score" });
+      } else {
+        run.index += 1;
+        run.phase = "ask";
+        render({ keepScroll: true, focus: ".quiz-legend" });
+      }
+      return;
+    }
+    if (button.dataset.retry) {
+      quizRuns.set(button.dataset.retry, { index: 0, phase: "ask", answers: [] });
+      render({ keepScroll: true, focus: "#quiz" });
+      return;
+    }
+    if (button.dataset.resetAsk) {
+      const panel = document.getElementById("reset-panel");
+      panel.hidden = false;
+      panel.querySelector("button")?.focus();
+      return;
+    }
+    if (button.dataset.resetNo) {
+      document.getElementById("reset-panel").hidden = true;
+      return;
+    }
+    if (button.dataset.resetYes) {
+      const theme = state.theme;
+      state = lib.emptyState();
+      state.theme = theme;
+      quizRuns.clear();
+      lib.saveState(state);
+      render({ focus: "h1" });
+    }
+  });
+
+  document.addEventListener("change", (event) => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || input.type !== "radio") return;
+    const quiz = input.closest("[data-quiz]");
+    if (!quiz || input.disabled) return;
+    const key = quiz.dataset.quiz;
+    const run = quizRuns.get(key) || { index: 0, phase: "ask", answers: [] };
+    if (run.phase !== "ask") return;
+    run.answers[run.index] = Number(input.value);
+    run.phase = "feedback";
+    quizRuns.set(key, run);
+    render({ keepScroll: true, focus: ".q-feedback" });
+  });
+
+  document.addEventListener("input", (event) => {
+    if (event.target.name !== "teacher-name") return;
+    state.name = event.target.value.slice(0, 80);
+    state.unsaved = !lib.saveState(state);
+    document.querySelectorAll("[data-live-name]").forEach((node) => {
+      node.textContent = state.name.trim() ? state.name.trim() : "Аты-жөнү жазыла элек";
+    });
+  });
+
+  document.addEventListener("submit", (event) => {
+    if (event.target.matches("[data-name-form]")) event.preventDefault();
+  });
+
+  window.addEventListener("hashchange", () => render());
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+    if (!state.theme) applyTheme();
+  });
+
+  applyTheme();
+  render();
+})();
