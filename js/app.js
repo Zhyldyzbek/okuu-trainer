@@ -9,8 +9,74 @@
   const themeButton = document.querySelector("#theme-toggle");
   const letters = ["А", "Б", "В", "Г", "Д", "Е"];
   const quizRuns = new Map();
+  const auth = window.TrainerAuth;
+  const PROGRESS_KEY = "taryh-progress-v1";
   let state = lib.loadState();
+  let guestProgress = { opened: Object.create(null), quizzes: Object.create(null) };
   let quizObserver = null;
+
+  function readProgressBook() {
+    try {
+      const value = JSON.parse(localStorage.getItem(PROGRESS_KEY) || "{}");
+      return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function progressFor(userId) {
+    const normalized = lib.normalizeState((readProgressBook()[userId]) || {});
+    return { opened: normalized.opened, quizzes: normalized.quizzes };
+  }
+
+  function mergeProgress(base, extra) {
+    const opened = Object.assign(Object.create(null), base.opened, extra.opened);
+    const quizzes = Object.assign(Object.create(null), base.quizzes);
+    Object.keys(extra.quizzes || {}).forEach((key) => {
+      const incoming = extra.quizzes[key];
+      const current = quizzes[key];
+      if (!current || incoming.best > current.best) quizzes[key] = incoming;
+    });
+    return { opened, quizzes };
+  }
+
+  function applySession() {
+    const theme = state.theme;
+    const user = auth.currentUser();
+    const next = lib.emptyState();
+    next.theme = theme;
+    if (user) {
+      const merged = mergeProgress(progressFor(user.id), guestProgress);
+      next.opened = merged.opened;
+      next.quizzes = merged.quizzes;
+      next.name = `${user.name} ${user.surname}`.trim();
+      guestProgress = { opened: Object.create(null), quizzes: Object.create(null) };
+    }
+    state = next;
+  }
+
+  function persist() {
+    try {
+      localStorage.setItem(lib.STORAGE_KEY, JSON.stringify({ theme: state.theme || "" }));
+    } catch {
+      return false;
+    }
+    const user = auth.currentUser();
+    if (!user) return true;
+    try {
+      const book = readProgressBook();
+      book[user.id] = { opened: state.opened, quizzes: state.quizzes };
+      localStorage.setItem(PROGRESS_KEY, JSON.stringify(book));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  state.opened = Object.create(null);
+  state.quizzes = Object.create(null);
+  state.name = "";
+  applySession();
 
   if (!lib || !course) {
     app.innerHTML = '<p class="banner" role="alert">Курстун файлы жүктөлгөн жок. js/lib.js жана data/course.js файлдарын текшериңиз.</p>';
@@ -48,7 +114,7 @@
     const name = parts[0] || "bashy";
     if (name === "modul") return { name, module: (course.modules || []).find((item) => item.id === parts[1]) || null };
     if (name === "lektsiya") return { name, found: lib.findLecture(course, parts[1], parts[2]) };
-    if (["bashy", "kurstar", "moduldar", "jiyintyk", "metodika", "avtor", "baylanysh"].includes(name)) return { name };
+    if (["bashy", "kurstar", "moduldar", "jiyintyk", "metodika", "avtor", "baylanysh", "kiruu", "kattaluu", "kabinet"].includes(name)) return { name };
     return { name: "missing" };
   }
 
@@ -57,9 +123,20 @@
     return name;
   }
 
+  function paintAccount() {
+    const slot = document.querySelector("#account-slot");
+    if (!slot) return;
+    const user = auth.currentUser();
+    if (!user) {
+      slot.innerHTML = `<a class="auth-link auth-link-ghost" href="#/kiruu">Кирүү</a><a class="auth-link auth-link-solid" href="#/kattaluu">Катталуу</a>`;
+      return;
+    }
+    const label = `${user.name} ${user.surname}`.trim();
+    slot.innerHTML = `<div class="account-menu"><button type="button" class="auth-link auth-link-ghost" id="account-toggle" aria-expanded="false" aria-controls="account-panel">${esc(label)}</button><div id="account-panel" class="account-panel" hidden><a href="#/kabinet">Менин кабинетим</a><button type="button" data-logout>Чыгуу</button></div></div>`;
+  }
+
   function syncChrome(summary, name) {
-    const count = document.querySelector("[data-progress-count]");
-    if (count) count.textContent = `${summary.mastered}/${summary.lectureCount}`;
+    paintAccount();
     const current = navKey(name);
     document.querySelectorAll("[data-nav]").forEach((link) => {
       if (link.dataset.nav === current) link.setAttribute("aria-current", "page");
@@ -156,41 +233,21 @@
   }
 
   function viewHome(summary) {
-    const { next } = summary;
-    const continueHref = next ? lectureHref(next.module.id, next.lecture.id) : "#/jiyintyk";
-    const continueLabel = next ? "Лекцияны улантуу" : "Жыйынтыкты көрүү";
-    return `<section class="wrap portal-hero" aria-labelledby="portal-title">
-      <figure class="portal-hero-photo">
-        <img src="https://upload.wikimedia.org/wikipedia/commons/8/85/KyrgyzPetroglyphs.jpg"
-             alt="Чолпон-Атадагы ташка чегилген жаныбарлардын сүрөттөрү" width="648" height="432" fetchpriority="high">
-        <figcaption>Чолпон-Ата · <a href="https://commons.wikimedia.org/wiki/File:KyrgyzPetroglyphs.jpg">SiGarb</a></figcaption>
-      </figure>
-      <div class="portal-hero-copy">
-        <h1 id="portal-title">Тарыхты окуңуз.<br>Тарыхты окутуңуз.</h1>
-        <p>7-класска арналган тарых курстары жана мугалимдерге сабак даярдоочу материалдар.</p>
-        <div class="hero-actions">
-          <a class="button portal-primary" href="#/kurstar">Курстар каталогу</a>
-          <a class="button portal-secondary" href="#/metodika">Методикалык материалдар</a>
-        </div>
-      </div>
+    const cards = course.modules.map((module, index) => {
+      const stat = summary.modules[index];
+      return `<a class="home-module" href="#/modul/${esc(module.id)}">
+        <span class="module-no">${String(index + 1).padStart(2, "0")}</span>
+        <h2>${esc(module.title)}</h2>
+        <p>${stat.total} лекция</p>
+      </a>`;
+    }).join("");
+    return `<section class="wrap calm-hero" aria-labelledby="portal-title">
+      <p class="eyebrow">Мугалимдер үчүн</p>
+      <h1 id="portal-title">Тарых сабагын так куруңуз</h1>
+      <p>Максат, булак жана кыска тест — сабакка даярдоо үчүн.</p>
+      <a class="button button-primary" href="#/moduldar">Модулдарды ачуу</a>
     </section>
-    <div class="wrap section home-board">
-      <section aria-labelledby="paths-title">
-        <div class="section-head"><h2 id="paths-title">Окуу багыттары</h2></div>
-        <div class="path-grid">${studentCards()}${teacherCard(summary)}</div>
-      </section>
-      <section class="resume-panel" aria-labelledby="continue-title">
-        <h2 id="continue-title">Окуу жыйынтыгым</h2>
-        <div class="resume-score">
-          <strong>${summary.mastered}<span>/${summary.lectureCount}</span></strong>
-          <p>Лекция өздөштүрүлдү</p>
-        </div>
-        <progress value="${summary.mastered}" max="${summary.lectureCount}" aria-label="Мугалимдер курсунун жыйынтыгы"></progress>
-        <p class="resume-next">${esc(next ? next.lecture.title : "Бардык лекция өздөштүрүлдү")}</p>
-        <a class="button button-primary" href="${continueHref}">${continueLabel}</a>
-        <a class="text-link" href="#/jiyintyk">Толук жыйынтык</a>
-      </section>
-    </div>`;
+    <section class="wrap home-modules" aria-label="Модулдар">${cards}</section>`;
   }
 
   function viewCatalog(summary) {
@@ -312,7 +369,7 @@
     const key = lib.lectureKey(module.id, lecture.id);
     if (!state.opened[key]) {
       state.opened[key] = Date.now();
-      state.unsaved = !lib.saveState(state);
+      state.unsaved = auth.currentUser() ? !persist() : false;
     }
     const near = lib.neighbors(course, module.id, lecture.id);
     const goals = lecture.goals.map((goal) => `<li><span class="tick" aria-hidden="true">✓</span><span>${esc(goal)}</span></li>`).join("");
@@ -330,7 +387,9 @@
     </div></header>
     <div class="sheet"><div class="wrap lecture-grid" data-lecture-key="${esc(key)}">
       <div class="prose">
-        ${state.unsaved ? '<p class="banner" role="alert">Бул браузер жыйынтыкты сактай алган жок. Сабак окулат, бирок белги кайра ачылганда көрүнбөшү мүмкүн.</p>' : ""}
+        ${auth.currentUser()
+          ? (state.unsaved ? '<p class="banner" role="alert">Жыйынтык сакталган жок. Кайра аракет кылыңыз.</p>' : "")
+          : '<p class="notice">Лекцияны азыр окуса болот. Жыйынтык сакталышы үчүн <a href="#/kattaluu">катталыңыз</a>.</p>'}
         <section id="goals"><h2>Сабактын максаттары</h2><ul class="goals">${goals}</ul></section>
         ${sections}
         <aside class="callout" id="classroom"><p class="eyebrow">Сабакта колдонуу</p><p>${esc(lecture.classroom)}</p></aside>
@@ -368,19 +427,19 @@
       const width = module.total ? Math.round((module.mastered / module.total) * 100) : 0;
       return `<div><div class="section-head"><h3>${esc(module.title)}</h3><p>${module.mastered}/${module.total}</p></div><div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="${module.total}" aria-valuenow="${module.mastered}" aria-label="${esc(module.title)}"><span style="width:${width}%"></span></div></div>`;
     }).join("");
+    const user = auth.currentUser();
+    const intro = user
+      ? `${esc(user.name)} ${esc(user.surname)}. Жыйынтык ушул браузердеги кабинетиңизде сакталат.`
+      : "Катталган мугалимдин жыйынтыгы гана сакталат.";
     return `<section class="page-intro"><div class="wrap">
-      <p class="eyebrow">Ушул браузер</p>
+      <p class="eyebrow">${user ? esc(user.school) : "Каттоо"}</p>
       <h1>Окуу жыйынтыктары</h1>
-      <p class="lead"><span data-live-name>${state.name.trim() ? esc(state.name.trim()) : "Аты-жөнү жазыла элек"}</span>. Жыйынтык серверге жөнөтүлбөйт.</p>
+      <p class="lead">${intro}</p>
+      ${user ? "" : '<p class="notice">Жыйынтыкты сактоо үчүн <a href="#/kattaluu">катталыңыз</a> же <a href="#/kiruu">кириңиз</a>.</p>'}
     </div></section>
     <div class="wrap section split">
       <div class="surface" style="padding:1.1rem">
-        <form class="name-form" data-name-form>
-          <label for="teacher-name">Аты-жөнүңүз</label>
-          <input id="teacher-name" name="teacher-name" maxlength="80" autocomplete="name" value="${esc(state.name)}" placeholder="Аты-жөнүңүздү жазыңыз">
-          <p class="hint">Ысым ушул түзмөктө гана сакталат.</p>
-        </form>
-        <div class="stat-row" style="margin-top:1rem">
+        <div class="stat-row">
           <div class="stat"><b>${summary.percent}%</b><span>өздөштүрүү</span></div>
           <div class="stat"><b>${summary.mastered}</b><span>бүткөн лекция</span></div>
           <div class="stat"><b>${summary.opened}</b><span>ачылган</span></div>
@@ -463,6 +522,66 @@
     </div></section>`;
   }
 
+  function textField(id, label, name, type, autocomplete) {
+    const control = type === "password"
+      ? `<div class="password-row"><input id="${id}" name="${name}" type="password" autocomplete="${autocomplete}"><button type="button" class="button button-ghost" data-toggle-password="${id}" aria-pressed="false">Көрсөтүү</button></div>`
+      : `<input id="${id}" name="${name}" type="${type}" autocomplete="${autocomplete}">`;
+    return `<div class="field"><label for="${id}">${label}</label>${control}<p class="field-error" data-error-for="${name}" role="alert"></p></div>`;
+  }
+
+  function viewRegister() {
+    const options = auth.SUBJECTS.map((item) => `<option value="${esc(item)}">${esc(item)}</option>`).join("");
+    return `<section class="auth-wrap"><form class="auth-card" data-auth-form="register" novalidate>
+      <p class="eyebrow">Катталуу</p>
+      <h1>Мугалим кабинети</h1>
+      <p class="hint">Жыйынтыгыңыз ушул браузерде сакталат.</p>
+      <p class="field-error" data-error-for="form" role="alert"></p>
+      ${textField("reg-name", "Аты", "name", "text", "given-name")}
+      ${textField("reg-surname", "Фамилиясы", "surname", "text", "family-name")}
+      ${textField("reg-school", "Мектеп же аймак", "school", "text", "organization")}
+      <div class="field"><label for="reg-subject">Предмет</label><select id="reg-subject" name="subject"><option value="">Тандаңыз</option>${options}</select><p class="field-error" data-error-for="subject" role="alert"></p></div>
+      ${textField("reg-email", "Почта", "email", "email", "email")}
+      ${textField("reg-password", "Сырсөз", "password", "password", "new-password")}
+      ${textField("reg-confirm", "Сырсөздү кайталаңыз", "confirm", "password", "new-password")}
+      <button class="button button-primary" type="submit">Катталуу</button>
+      <p class="hint">Кабинетиңиз барбы? <a href="#/kiruu">Кирүү</a></p>
+    </form></section>`;
+  }
+
+  function viewLogin() {
+    return `<section class="auth-wrap"><form class="auth-card" data-auth-form="login" novalidate>
+      <p class="eyebrow">Кирүү</p>
+      <h1>Кабинетке кирүү</h1>
+      <p class="field-error" data-error-for="form" role="alert"></p>
+      ${textField("login-email", "Почта", "email", "email", "email")}
+      ${textField("login-password", "Сырсөз", "password", "password", "current-password")}
+      <button class="button button-primary" type="submit">Кирүү</button>
+      <p class="hint">Жаңысызбы? <a href="#/kattaluu">Катталуу</a></p>
+    </form></section>`;
+  }
+
+  function viewCabinet(summary) {
+    const user = auth.currentUser();
+    if (!user) {
+      return `<section class="page-intro"><div class="wrap"><h1>Менин кабинетим</h1><p class="lead">Кабинет катталган мугалимге ачылат.</p><div class="hero-actions"><a class="button button-primary" href="#/kattaluu">Катталуу</a><a class="button button-ghost" href="#/kiruu">Кирүү</a></div></div></section>`;
+    }
+    const next = summary.next;
+    const href = next ? lectureHref(next.module.id, next.lecture.id) : "#/jiyintyk";
+    const label = next ? "Лекцияны улантуу" : "Жыйынтыкты көрүү";
+    return `<section class="page-intro"><div class="wrap cabinet">
+      <p class="eyebrow">Менин кабинетим</p>
+      <h1>${esc(user.name)} ${esc(user.surname)}</h1>
+      <p class="lead">${esc(user.school)} · ${esc(user.subject)}</p>
+      <p class="hint">${esc(user.email)}</p>
+      <div class="stat-row">
+        <div class="stat"><b>${summary.percent}%</b><span>өздөштүрүү</span></div>
+        <div class="stat"><b>${summary.mastered}</b><span>бүткөн лекция</span></div>
+        <div class="stat"><b>${summary.lectureCount}</b><span>бардыгы</span></div>
+      </div>
+      <div class="hero-actions"><a class="button button-primary" href="${href}">${label}</a><a class="button button-ghost" href="#/jiyintyk">Толук жыйынтык</a></div>
+    </div></section>`;
+  }
+
   function viewMissing() {
     return `<section class="page-intro"><div class="wrap"><h1>Барак табылган жок</h1><p class="lead">Бул дарек курста жок. Модулдардан улантыңыз.</p><p style="margin-top:1rem"><a class="button button-primary" href="#/moduldar">Модулдарга өтүү</a></p></div></section>`;
   }
@@ -507,6 +626,15 @@
     } else if (current.name === "baylanysh") {
       html = viewContact();
       title = "Байланыш";
+    } else if (current.name === "kattaluu") {
+      html = viewRegister();
+      title = "Катталуу";
+    } else if (current.name === "kiruu") {
+      html = viewLogin();
+      title = "Кирүү";
+    } else if (current.name === "kabinet") {
+      html = viewCabinet(summary);
+      title = "Менин кабинетим";
     } else html = viewMissing();
     app.innerHTML = html;
     document.title = title === course.title ? course.title : `${title} · ${course.title}`;
@@ -547,7 +675,7 @@
   themeButton.addEventListener("click", () => {
     state.theme = currentTheme() === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = state.theme;
-    state.unsaved = !lib.saveState(state);
+    state.unsaved = !persist();
     applyTheme();
   });
 
@@ -580,8 +708,37 @@
     if (document.body.classList.contains("nav-open") && !event.target.closest("#nav") && !event.target.closest("#menu-toggle")) {
       closeMenu(false);
     }
+    if (!event.target.closest(".account-menu")) {
+      const panel = document.getElementById("account-panel");
+      const toggle = document.getElementById("account-toggle");
+      if (panel) panel.hidden = true;
+      if (toggle) toggle.setAttribute("aria-expanded", "false");
+    }
     const button = event.target.closest("button");
     if (!button) return;
+    if (button.id === "account-toggle") {
+      const panel = document.getElementById("account-panel");
+      panel.hidden = !panel.hidden;
+      button.setAttribute("aria-expanded", panel.hidden ? "false" : "true");
+      return;
+    }
+    if (button.dataset.logout !== undefined) {
+      auth.logout().then(() => {
+        guestProgress = { opened: Object.create(null), quizzes: Object.create(null) };
+        applySession();
+        if ((location.hash || "#/") !== "#/") location.hash = "#/";
+        render();
+      });
+      return;
+    }
+    if (button.dataset.togglePassword) {
+      const input = document.getElementById(button.dataset.togglePassword);
+      const shown = input.type === "text";
+      input.type = shown ? "password" : "text";
+      button.textContent = shown ? "Көрсөтүү" : "Жашыруу";
+      button.setAttribute("aria-pressed", shown ? "false" : "true");
+      return;
+    }
     if (button.dataset.jump) {
       document.getElementById(button.dataset.jump)?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
       return;
@@ -621,7 +778,7 @@
         run.phase = "done";
         run.score = score;
         lib.recordQuiz(state, key, score, total);
-        state.unsaved = !lib.saveState(state);
+        state.unsaved = auth.currentUser() ? !persist() : false;
         render({ keepScroll: true, focus: ".quiz-score" });
       } else {
         run.index += 1;
@@ -650,7 +807,7 @@
       state = lib.emptyState();
       state.theme = theme;
       quizRuns.clear();
-      lib.saveState(state);
+      persist();
       render({ focus: "h1" });
     }
   });
@@ -669,17 +826,30 @@
     render({ keepScroll: true, focus: ".q-feedback" });
   });
 
-  document.addEventListener("input", (event) => {
-    if (event.target.name !== "teacher-name") return;
-    state.name = event.target.value.slice(0, 80);
-    state.unsaved = !lib.saveState(state);
-    document.querySelectorAll("[data-live-name]").forEach((node) => {
-      node.textContent = state.name.trim() ? state.name.trim() : "Аты-жөнү жазыла элек";
-    });
-  });
-
-  document.addEventListener("submit", (event) => {
-    if (event.target.matches("[data-name-form]")) event.preventDefault();
+  document.addEventListener("submit", async (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement) || !form.matches("[data-auth-form]")) return;
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(form).entries());
+    guestProgress = { opened: state.opened, quizzes: state.quizzes };
+    const result = form.dataset.authForm === "register"
+      ? await auth.register(data)
+      : await auth.login(data.email, data.password);
+    if (!result.ok) {
+      guestProgress = { opened: Object.create(null), quizzes: Object.create(null) };
+      form.querySelectorAll("[data-error-for]").forEach((node) => {
+        node.textContent = result.errors[node.dataset.errorFor] || "";
+      });
+      form.querySelectorAll("input, select").forEach((input) => {
+        input.setAttribute("aria-invalid", result.errors[input.name] ? "true" : "false");
+      });
+      form.querySelector("[aria-invalid='true']")?.focus();
+      return;
+    }
+    applySession();
+    persist();
+    if ((location.hash || "#/") !== "#/kabinet") location.hash = "#/kabinet";
+    render();
   });
 
   window.addEventListener("hashchange", () => render());
