@@ -11,6 +11,10 @@
   const quizRuns = new Map();
   const auth = window.TrainerAuth;
   const PROGRESS_KEY = "taryh-progress-v1";
+  const publicPages = new Set(["bashy", "kiruu", "kattaluu"]);
+  const memberElements = document.querySelectorAll("[data-member]");
+  let requestedPage = "";
+  let sessionUserId = "";
   let state = lib.loadState();
   let guestProgress = { opened: Object.create(null), quizzes: Object.create(null) };
   let quizObserver = null;
@@ -43,6 +47,8 @@
   function applySession() {
     const theme = state.theme;
     const user = auth.currentUser();
+    sessionUserId = user?.id || "";
+    quizRuns.clear();
     const next = lib.emptyState();
     next.theme = theme;
     if (user) {
@@ -123,20 +129,21 @@
     return name;
   }
 
-  function paintAccount() {
+  function paintAccount(user) {
     const slot = document.querySelector("#account-slot");
     if (!slot) return;
-    const user = auth.currentUser();
     if (!user) {
-      slot.innerHTML = `<a class="auth-link auth-link-ghost" href="#/kiruu">Кирүү</a><a class="auth-link auth-link-solid" href="#/kattaluu">Катталуу</a>`;
+      slot.innerHTML = "";
       return;
     }
     const label = `${user.name} ${user.surname}`.trim();
     slot.innerHTML = `<div class="account-menu"><button type="button" class="auth-link auth-link-ghost" id="account-toggle" aria-expanded="false" aria-controls="account-panel">${esc(label)}</button><div id="account-panel" class="account-panel" hidden><a href="#/kabinet">Менин кабинетим</a><button type="button" data-logout>Чыгуу</button></div></div>`;
   }
 
-  function syncChrome(summary, name) {
-    paintAccount();
+  function syncChrome(user, name) {
+    document.body.dataset.access = user ? "member" : "guest";
+    memberElements.forEach((element) => { element.hidden = !user; });
+    paintAccount(user);
     const current = navKey(name);
     document.querySelectorAll("[data-nav]").forEach((link) => {
       if (link.dataset.nav === current) link.setAttribute("aria-current", "page");
@@ -230,6 +237,17 @@
         <p class="module-meta">${stat.mastered}/${stat.total} өздөштүрүлдү</p>
       </a>`;
     }).join("");
+  }
+
+  function viewWelcome() {
+    return `<section class="wrap calm-hero welcome" aria-labelledby="welcome-title">
+      <h1 id="welcome-title">Тарых мугалими</h1>
+      <p>Тарых сабагына даярдануу үчүн лекциялар, методикалык материалдар жана кыска тесттер.</p>
+      <div class="hero-actions">
+        <a class="button button-primary" href="#/kiruu">Кирүү</a>
+        <a class="button button-ghost" href="#/kattaluu">Катталуу</a>
+      </div>
+    </section>`;
   }
 
   function viewHome(summary) {
@@ -548,10 +566,11 @@
     </form></section>`;
   }
 
-  function viewLogin() {
+  function viewLogin(returning = false) {
     return `<section class="auth-wrap"><form class="auth-card" data-auth-form="login" novalidate>
       <p class="eyebrow">Кирүү</p>
       <h1>Кабинетке кирүү</h1>
+      ${returning ? '<p class="hint">Бул бөлүмдү ачуу үчүн кабинетиңизге кириңиз.</p>' : ""}
       <p class="field-error" data-error-for="form" role="alert"></p>
       ${textField("login-email", "Почта", "email", "email", "email")}
       ${textField("login-password", "Сырсөз", "password", "password", "current-password")}
@@ -593,15 +612,22 @@
   function render(options = {}) {
     const y = options.keepScroll ? window.scrollY : 0;
     closeMenu(false);
-    const errors = lib.validateCourse(course);
-    const summary = errors.length ? { mastered: 0, lectureCount: 0, modules: [] } : lib.summarize(course, state);
-    const current = errors.length ? { name: "errors" } : route();
+    const user = auth.currentUser();
+    const requested = route();
+    const requiresLogin = !user && !publicPages.has(requested.name);
+    if (requiresLogin && requested.name !== "missing") requestedPage = location.hash;
+    if (!user && requested.name === "bashy") requestedPage = "";
+    const errors = user ? lib.validateCourse(course) : [];
+    const summary = user && !errors.length ? lib.summarize(course, state) : null;
+    let current = requested;
+    if (requiresLogin) current = { name: "kiruu" };
+    else if (user && (requested.name === "kiruu" || requested.name === "kattaluu")) current = { name: "kabinet" };
     let html = "";
     let title = course.title;
     if (errors.length) {
       html = viewErrors(errors);
       title = "Мазмунда ката";
-    } else if (current.name === "bashy") html = viewHome(summary);
+    } else if (current.name === "bashy") html = user ? viewHome(summary) : viewWelcome();
     else if (current.name === "kurstar") {
       html = viewCatalog(summary);
       title = "Курстар";
@@ -630,7 +656,7 @@
       html = viewRegister();
       title = "Катталуу";
     } else if (current.name === "kiruu") {
-      html = viewLogin();
+      html = viewLogin(requiresLogin || Boolean(requestedPage));
       title = "Кирүү";
     } else if (current.name === "kabinet") {
       html = viewCabinet(summary);
@@ -638,7 +664,7 @@
     } else html = viewMissing();
     app.innerHTML = html;
     document.title = title === course.title ? course.title : `${title} · ${course.title}`;
-    syncChrome(summary, current.name);
+    syncChrome(user, current.name);
     if (options.keepScroll) window.scrollTo(0, y);
     else window.scrollTo(0, 0);
     if (options.focus) {
@@ -724,6 +750,7 @@
     }
     if (button.dataset.logout !== undefined) {
       auth.logout().then(() => {
+        requestedPage = "";
         guestProgress = { opened: Object.create(null), quizzes: Object.create(null) };
         applySession();
         if ((location.hash || "#/") !== "#/") location.hash = "#/";
@@ -830,6 +857,11 @@
     const form = event.target;
     if (!(form instanceof HTMLFormElement) || !form.matches("[data-auth-form]")) return;
     event.preventDefault();
+    if (auth.currentUser()) {
+      applySession();
+      render();
+      return;
+    }
     const data = Object.fromEntries(new FormData(form).entries());
     guestProgress = { opened: state.opened, quizzes: state.quizzes };
     const result = form.dataset.authForm === "register"
@@ -848,10 +880,21 @@
     }
     applySession();
     persist();
-    if ((location.hash || "#/") !== "#/kabinet") location.hash = "#/kabinet";
-    render();
+    const target = requestedPage || "#/kabinet";
+    requestedPage = "";
+    if ((location.hash || "#/") !== target) location.hash = target;
+    else render();
   });
 
+  function refreshSession() {
+    if ((auth.currentUser()?.id || "") === sessionUserId) return;
+    requestedPage = "";
+    applySession();
+    render();
+  }
+
+  window.addEventListener("storage", refreshSession);
+  window.addEventListener("pageshow", (event) => { if (event.persisted) refreshSession(); });
   window.addEventListener("hashchange", () => render());
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
     if (!state.theme) applyTheme();

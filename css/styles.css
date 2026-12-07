@@ -615,6 +615,18 @@ p { margin: 0; }
   border-top: 1px solid var(--line);
   font-size: 0.92rem;
 }
+body:not([data-access="member"]) { display: block; }
+body:not([data-access="member"]) .site-header { height: auto; overflow: visible; }
+body:not([data-access="member"]) .header-bar {
+  width: min(56rem, calc(100% - 2rem));
+  min-height: var(--header);
+  padding: .7rem 0;
+  flex-direction: row;
+  align-items: center;
+}
+.calm-hero.welcome { margin-block: clamp(2rem, 8vh, 5rem); }
+.welcome .hero-actions { margin-top: .5rem; }
+
 .noscript {
   margin: 1rem;
   padding: 1rem;
